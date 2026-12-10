@@ -423,7 +423,10 @@ def _impl_open_url(url: str) -> dict[str, Any]:
             return {"ok": True, "url": page.url, "title": page.title(),
                     "text": _visible_text(page)[:4000]}
         except Exception as exc:
-            _STATE["error"] = str(exc)
+            import threading as _th
+            import traceback
+            _STATE["error"] = (f"[thread={_th.current_thread().name}] "
+                               + traceback.format_exc()[-700:])
             _STATE["last_action"] = f"open FAILED {url}"
             return {"ok": False, "error": str(exc)[:500]}
 
