@@ -42,7 +42,9 @@ export function toneFor(status: string): string {
 }
 
 /** Floor plan lookup for the 3D world (mirrors backend desk_position) */
-export function floorOfDesk(desk: { floor: number } | null | undefined): number {
+export function floorOfDesk(
+  desk: { floor: number; x?: number; z?: number } | null | undefined,
+): number {
   return desk?.floor ?? 0;
 }
 
