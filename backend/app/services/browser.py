@@ -223,16 +223,37 @@ def ensure_browser(timeout: int = 280) -> str:
                  "chromium", "--only-shell", "--dry-run"],
                 env=env, capture_output=True, text=True, timeout=60,
             )
+            out = (r.stdout or "") + "\n" + (r.stderr or "")
+            # section-aware parse: only the "Chrome Headless Shell" block —
+            # the FFmpeg block also prints "Download url:" and must be ignored
             loc = url = None
-            for line in (r.stdout or "").splitlines():
-                if "Install location:" in line:
-                    loc = line.split(":", 1)[1].strip()
-                elif "Download url:" in line:
-                    url = line.split(":", 1)[1].strip()
-            if not loc or not url:
-                msg = (r.stderr or r.stdout or "").strip()[-300:]
-                _INSTALL.update(installing=False,
-                                error=f"تعذّر تحديد رابط المتصفح: {msg}")
+            section = ""
+            for line in out.splitlines():
+                s = line.strip()
+                if s.startswith("Chrome Headless Shell"):
+                    section = "shell"
+                elif s.startswith("FFmpeg"):
+                    section = "ffmpeg"
+                elif "Install location:" in s and section == "shell":
+                    loc = s.split(":", 1)[1].strip()
+                elif "Download url:" in s and section == "shell":
+                    url = s.split(":", 1)[1].strip()
+            # fallback heuristics if labels drift between playwright versions
+            if not url:
+                for line in out.splitlines():
+                    if ".zip" in line and "shell" in line and "http" in line:
+                        url = line.split("http", 1)[1]
+                        url = "http" + url
+                        break
+            if not loc:
+                for line in out.splitlines():
+                    if "chromium_headless_shell" in line and "/" in line:
+                        loc = line.split(":", 1)[-1].strip()
+                        break
+            if not loc or not url or "ffmpeg" in url:
+                _INSTALL.update(
+                    installing=False,
+                    error=f"تعذّر تحديد رابط المتصفح: {out.strip()[-500:]}")
                 return _INSTALL["error"]
             dest = Path(loc)
             # 4) clean leftovers from failed attempts, then stream-install
@@ -254,8 +275,17 @@ def ensure_browser(timeout: int = 280) -> str:
         except Exception as exc:
             st = os.statvfs("/tmp")
             free_mb = int(st.f_bavail * st.f_frsize / 2**20)
-            _INSTALL.update(installing=False,
-                            error=f"خطأ تثبيت المتصفح (حرة {free_mb}MB): {exc}")
+            usage = ""
+            try:
+                import subprocess as _sp
+                rr = _sp.run(["du", "-sh", *[str(x) for x in Path("/tmp").iterdir()]],
+                             capture_output=True, text=True, timeout=30)
+                usage = (rr.stdout or "").strip().replace("\n", " | ")[:400]
+            except Exception:
+                pass
+            _INSTALL.update(
+                installing=False,
+                error=f"خطأ تثبيت المتصفح (حرة {free_mb}MB | {usage}): {exc}")
             return _INSTALL["error"]
 
 
