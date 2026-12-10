@@ -39,9 +39,17 @@ WORK = Path("/tmp/focal-debs")
 
 
 def fetch(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "vc-build"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+    import time as _t
+    last = None
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "vc-build"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except Exception as e:
+            last = e
+            _t.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"fetch failed {url}: {last}")
 
 
 def load_index(path: str) -> dict:
@@ -61,10 +69,7 @@ def load_index(path: str) -> dict:
 
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
-    VC_LIBS.mkdir(exist_ok=True)
-    # wipe previous (Debian13) copies — keep nothing
-    for f in VC_LIBS.iterdir():
-        f.unlink()
+    VC_LIBS.mkdir(exist_ok=True)  # additive: never wipe — retries must heal
 
     wanted = {}
     for idx in INDEXES:
