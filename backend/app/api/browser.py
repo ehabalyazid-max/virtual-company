@@ -47,20 +47,18 @@ def install(user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
         r = subprocess.run(["du", "-sh", *[str(x) for x in _P("/tmp").iterdir()]],
                            capture_output=True, text=True, timeout=30)
         diag["tmp_usage"] = (r.stdout or r.stderr).strip()[:900]
-        sp = _P("/tmp/_vc_deps/lib")
-        pkgs = sorted(sp.glob("python*/site-packages/*"), key=lambda x: x.name)
-        r2 = subprocess.run(["du", "-sh", *map(str, pkgs)],
-                            capture_output=True, text=True, timeout=60)
-        lines = sorted((l for l in (r2.stdout or "").splitlines() if l),
-                       key=lambda l: -int(l.split("\t")[0].rstrip("MmKkGg")
-                                          or 0) if l.split("\t")[0][-1:] in "MmKkGg" else 0)
-        # numeric sort respecting units
+        r2 = subprocess.run(
+            ["du", "-h", "--max-depth=1",
+             str(next(_P("/tmp/_vc_deps/lib").glob("python*/site-packages")))],
+            capture_output=True, text=True, timeout=120)
         def _mb(l):
-            v, u = l.split("\t")[0], l.split("\t")[0][-1]
-            n = float(v[:-1]); return n * {"G": 1024, "M": 1, "K": 0.001}.get(u, 1)
+            v = l.split("\t")[0].strip(); u = v[-1]
+            try: n = float(v[:-1])
+            except ValueError: return 0.0
+            return n * {"G": 1024.0, "M": 1.0, "K": 0.001}.get(u, 0.0)
         lines = sorted((l for l in (r2.stdout or "").splitlines() if "\t" in l),
                        key=_mb, reverse=True)
-        diag["deps_top"] = "\n".join(lines[:22])
+        diag["deps_top"] = "\n".join(lines[:18])
     except Exception as e:
         diag["tmp_err"] = str(e)
     try:
