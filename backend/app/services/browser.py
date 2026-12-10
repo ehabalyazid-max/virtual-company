@@ -52,10 +52,10 @@ def ensure_browser(timeout: int = 280) -> str:
             return _INSTALL["error"]
         _INSTALL["installing"] = True
         try:
-            from playwright.sync_api import sync_playwright
-            with sync_playwright() as probe:
-                exe = probe.chromium.executable_path
-            if exe and os.path.exists(exe):
+            # already downloaded? (full chromium OR the lighter headless shell)
+            bdir = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH",
+                                       "/tmp/pw-browsers"))
+            if bdir.exists() and any(bdir.glob("chromium*")):
                 _INSTALL.update(done=True, installing=False, error="")
                 return ""
         except Exception:
@@ -72,8 +72,11 @@ def ensure_browser(timeout: int = 280) -> str:
                     [x for x in [_sp, env.get("PYTHONPATH", "")] if x])
             except Exception:
                 pass
+            # --only-shell: download just chromium-headless-shell (≈110 MB)
+            # instead of full Chromium — the function disk is tight (ENOSPC).
             r = subprocess.run(
-                [sys.executable, "-m", "playwright", "install", "chromium"],
+                [sys.executable, "-m", "playwright", "install",
+                 "chromium", "--only-shell"],
                 env=env, capture_output=True, text=True,
                 timeout=timeout,
             )
