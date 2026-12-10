@@ -24,7 +24,7 @@ os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/tmp/pw-browsers")
 
 # Vercel's runtime lacks libatomic.so.1 (needed by Playwright's bundled node)
 # — ship it with the app and expose it to every child process.
-_VC_LIBS = Path(__file__).resolve().parent.parent / "vc_libs"
+_VC_LIBS = Path(__file__).resolve().parents[2] / "vc_libs"  # backend/vc_libs
 if _VC_LIBS.is_dir():
     os.environ["LD_LIBRARY_PATH"] = (
         f"{_VC_LIBS}{os.pathsep}{os.environ.get('LD_LIBRARY_PATH', '')}".rstrip(os.pathsep)
