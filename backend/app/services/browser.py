@@ -39,6 +39,46 @@ _STATE: dict[str, Any] = {"pw": None, "browser": None, "page": None,
 _INSTALL_LOCK = threading.Lock()
 _INSTALL: dict[str, Any] = {"done": False, "installing": False, "error": ""}
 
+# Playwright's Sync API refuses to run on a thread that has a running asyncio
+# loop (serverless runtimes sometimes call us from one). All playwright work is
+# therefore marshalled onto OUR dedicated worker thread, which never has a loop.
+import queue as _queue
+
+_PW_Q: "_queue.Queue | None" = None
+_PW_THREAD: threading.Thread | None = None
+
+
+def _pw_worker() -> None:
+    while True:
+        job = _PW_Q.get()
+        if job is None:
+            return
+        fn, args, kwargs, ev, out = job
+        try:
+            out["v"] = fn(*args, **kwargs)
+        except Exception as exc:  # noqa: BLE001 — surfaced to the caller
+            out["e"] = exc
+        finally:
+            ev.set()
+
+
+def _pw_exec(fn, *args, timeout: float = 300.0, **kwargs):
+    """Run fn on the dedicated playwright thread and return its result."""
+    global _PW_Q, _PW_THREAD
+    if _PW_THREAD is None:
+        _PW_Q = _queue.Queue()
+        _PW_THREAD = threading.Thread(target=_pw_worker, name="pw-worker",
+                                      daemon=True)
+        _PW_THREAD.start()
+    ev = threading.Event()
+    out: dict[str, Any] = {}
+    _PW_Q.put((fn, args, kwargs, ev, out))
+    if not ev.wait(timeout):
+        raise TimeoutError("browser operation timed out")
+    if "e" in out:
+        raise out["e"]
+    return out["v"]
+
 
 def _prune_site_packages() -> int:
     """Delete packages/files we don't need at runtime to free /tmp space
@@ -177,6 +217,16 @@ def _stream_install(url: str, dest: Path, deadline: float) -> None:
         files += 1
         if time.time() > deadline:
             raise TimeoutError("browser download exceeded time budget")
+    # zip extraction via plain file writes drops the unix execute bit —
+    # restore it everywhere (chromium + bundled .so files need +x → EACCES otherwise)
+    for f in dest.rglob("*"):
+        try:
+            if f.is_file():
+                f.chmod(f.stat().st_mode | 0o111)
+            else:
+                f.chmod(f.stat().st_mode | 0o755)
+        except Exception:
+            pass
     # markers playwright expects (skip re-validation on every cold start)
     (dest / "INSTALLATION_COMPLETE").write_text("")
     (dest / "DEPENDENCIES_VALIDATED").write_text("")
@@ -328,12 +378,11 @@ def status() -> dict[str, Any]:
     if not _INSTALL["done"] and not _INSTALL["installing"]:
         threading.Thread(target=ensure_browser, daemon=True).start()
     with _LOCK:
-        page = _STATE.get("page")
-        open_ = bool(page and not page.is_closed())
+        # pure state read — never touches playwright objects from this thread
         return {
             "available": _playwright_available(),
             "installing": bool(_INSTALL["installing"] and not _INSTALL["done"]),
-            "open": open_,
+            "open": _STATE.get("page") is not None,
             "url": _STATE["url"],
             "title": _STATE["title"],
             "last_action": _STATE["last_action"],
@@ -357,7 +406,7 @@ def screenshot_b64() -> str:
         return ""
 
 
-def open_url(url: str) -> dict[str, Any]:
+def _impl_open_url(url: str) -> dict[str, Any]:
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
     with _LOCK:
@@ -379,7 +428,7 @@ def open_url(url: str) -> dict[str, Any]:
             return {"ok": False, "error": str(exc)[:500]}
 
 
-def read_page() -> dict[str, Any]:
+def _impl_read_page() -> dict[str, Any]:
     with _LOCK:
         page = _STATE.get("page")
         if not page or page.is_closed():
@@ -403,7 +452,7 @@ def _visible_text(page) -> str:
         return ""
 
 
-def click(selector: str) -> dict[str, Any]:
+def _impl_click(selector: str) -> dict[str, Any]:
     with _LOCK:
         page = _STATE.get("page")
         if not page or page.is_closed():
@@ -426,7 +475,7 @@ def click(selector: str) -> dict[str, Any]:
             return {"ok": False, "error": str(exc)[:500]}
 
 
-def type_text(selector: str, text: str, submit: bool = False) -> dict[str, Any]:
+def _impl_type_text(selector: str, text: str, submit: bool = False) -> dict[str, Any]:
     with _LOCK:
         page = _STATE.get("page")
         if not page or page.is_closed():
@@ -449,7 +498,7 @@ def type_text(selector: str, text: str, submit: bool = False) -> dict[str, Any]:
             return {"ok": False, "error": str(exc)[:500]}
 
 
-def wait(seconds: float) -> dict[str, Any]:
+def _impl_wait(seconds: float) -> dict[str, Any]:
     seconds = max(0.2, min(seconds, 15))
     time.sleep(seconds)
     with _LOCK:
@@ -460,7 +509,7 @@ def wait(seconds: float) -> dict[str, Any]:
         return {"ok": True, "url": _STATE["url"], "title": _STATE["title"]}
 
 
-def go_back() -> dict[str, Any]:
+def _impl_go_back() -> dict[str, Any]:
     with _LOCK:
         page = _STATE.get("page")
         if not page or page.is_closed():
@@ -475,7 +524,7 @@ def go_back() -> dict[str, Any]:
             return {"ok": False, "error": str(exc)[:500]}
 
 
-def close() -> dict[str, Any]:
+def _impl_close() -> dict[str, Any]:
     with _LOCK:
         try:
             if _STATE.get("browser"):
@@ -487,3 +536,33 @@ def close() -> dict[str, Any]:
         _STATE.update(pw=None, browser=None, page=None, url="", title="",
                       last_action="closed", error="")
         return {"ok": True}
+
+
+# ── public API: every playwright call is marshalled to the dedicated worker
+# thread (sync playwright must never run on a thread with an asyncio loop) ──
+def open_url(url: str) -> dict[str, Any]:
+    return _pw_exec(_impl_open_url, url)
+
+
+def read_page() -> dict[str, Any]:
+    return _pw_exec(_impl_read_page)
+
+
+def click(selector: str) -> dict[str, Any]:
+    return _pw_exec(_impl_click, selector)
+
+
+def type_text(selector: str, text: str, submit: bool = False) -> dict[str, Any]:
+    return _pw_exec(_impl_type_text, selector, text, submit)
+
+
+def wait(seconds: float) -> dict[str, Any]:
+    return _pw_exec(_impl_wait, seconds)
+
+
+def go_back() -> dict[str, Any]:
+    return _pw_exec(_impl_go_back)
+
+
+def close() -> dict[str, Any]:
+    return _pw_exec(_impl_close)
