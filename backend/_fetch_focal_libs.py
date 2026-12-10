@@ -28,7 +28,10 @@ PKGS = [
     "libudev1", "libmount1", "libxkbcommon0", "libasound2", "zlib1g",
     "libatomic1", "libuuid1", "libfreetype6", "libfontconfig1",
     "libpng16-16", "libbz2-1.0", "liblzma5", "libzstd1", "libgcrypt20",
-    "libgpg-error0", "libncurses6", "libtinfo6", "libgpg-error0",
+    "libncurses6", "libtinfo6",
+    "libwayland-server0", "libwayland-client0", "libwayland-egl1",
+    "libwayland-cursor0", "libepoxy0", "libxcursor1", "libxinerama1",
+    "libxtst6",
 ]
 HERE = Path(__file__).resolve().parent
 VC_LIBS = HERE / "vc_libs"

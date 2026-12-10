@@ -328,6 +328,21 @@ def ensure_browser(timeout: int = 280) -> str:
                 cands = list(dest.rglob("chrome-headless-shell"))
                 if not cands:
                     raise RuntimeError("installed but executable not found")
+                exe = cands[0]
+            # shared-library closure: surface every missing .so at install time
+            try:
+                import subprocess as _sp
+                ldd = _sp.run(["ldd", str(exe)], capture_output=True,
+                              text=True, timeout=30).stdout
+                lack = [ln.split()[0] for ln in ldd.splitlines()
+                        if "not found" in ln]
+                if lack:
+                    raise RuntimeError(
+                        "missing shared libraries: " + ", ".join(lack))
+            except RuntimeError:
+                raise
+            except Exception:
+                pass  # ldd unavailable — non fatal
             _INSTALL.update(done=True, installing=False, error="")
             return ""
         except Exception as exc:
