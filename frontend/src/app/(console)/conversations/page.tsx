@@ -62,7 +62,10 @@ export default function ConversationsPage() {
   useEffect(() => {
     if (!showBrowser) return;
     refreshBrowser();
-    const t = setInterval(refreshBrowser, 2500);
+    // first open → make sure Chromium is installed (sync endpoint; serverless
+    // background installs get frozen after the response otherwise)
+    api.post("/api/browser/install").catch(() => {});
+    const t = setInterval(refreshBrowser, 3000);
     return () => clearInterval(t);
   }, [showBrowser, refreshBrowser]);
 

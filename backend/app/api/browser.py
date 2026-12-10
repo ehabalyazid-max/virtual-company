@@ -30,6 +30,15 @@ def screenshot(user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
     return Response(content=base64.b64decode(b64), media_type="image/png")
 
 
+@router.post("/install")
+def install(user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
+    """Synchronously ensure Chromium is installed (serverless background
+    threads get frozen after the response — install must run inside a request)."""
+    from app.services import browser as B
+    err = B.ensure_browser(timeout=260)
+    return {"ok": not err, "error": err, **B.status()}
+
+
 @router.post("/close")
 def close(user: RequireManager, db: Annotated[Session, Depends(get_db)]):
     from app.services import browser as B
