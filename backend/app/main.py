@@ -45,12 +45,25 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     def health():
         from app.config import settings as s
+        provider = s.ai_provider
+        try:
+            # resolve the RUNTIME provider (DB-active > env default) so health
+            # reflects what actually answers — not just the env fallback.
+            from app.ai.registry import get_provider
+            from app.db import SessionLocal
+            db = SessionLocal()
+            try:
+                provider = get_provider(db).name
+            finally:
+                db.close()
+        except Exception:
+            pass
         return {
             "status": "ok",
             "environment": s.environment,
             "queue": s.queue_backend,
             "tools_mode": s.tools_mode,
-            "ai_provider": s.ai_provider,
+            "ai_provider": provider,
         }
 
     @app.on_event("startup")
