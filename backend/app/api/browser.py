@@ -34,9 +34,32 @@ def screenshot(user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
 def install(user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
     """Synchronously ensure Chromium is installed (serverless background
     threads get frozen after the response — install must run inside a request)."""
+    import os
+    import subprocess
+    from pathlib import Path as _P
     from app.services import browser as B
     err = B.ensure_browser(timeout=260)
-    return {"ok": not err, "error": err, **B.status()}
+    # diagnostics: where does the space go, and is the app dir writable?
+    diag: dict[str, object] = {}
+    try:
+        st = os.statvfs("/tmp")
+        diag["tmp_free_mb"] = int(st.f_bavail * st.f_frsize / 2**20)
+        r = subprocess.run(["du", "-sh", *[str(x) for x in _P("/tmp").iterdir()]],
+                           capture_output=True, text=True, timeout=30)
+        diag["tmp_usage"] = (r.stdout or r.stderr).strip()[:900]
+    except Exception as e:
+        diag["tmp_err"] = str(e)
+    try:
+        probe = _P(__file__).parent / ".write_probe"
+        probe.write_text("x")
+        probe.unlink()
+        st2 = os.statvfs(_P(__file__).parent)
+        diag["app_dir_writable"] = True
+        diag["app_fs_free_mb"] = int(st2.f_bavail * st2.f_frsize / 2**20)
+    except Exception as e:
+        diag["app_dir_writable"] = False
+        diag["app_err"] = str(e)
+    return {"ok": not err, "error": err, "diag": diag, **B.status()}
 
 
 @router.post("/close")
