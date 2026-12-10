@@ -9,6 +9,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { Badge, Spinner, STATUS_TONE } from "@/components/ui";
+import { CHAR_VARIANTS } from "@/three/variants";
 
 const WorldScene = dynamic(() => import("@/three/world").then((m) => m.WorldScene), {
   ssr: false,
@@ -26,6 +27,7 @@ type WorldData = {
     id: number; code: string; name: string; title: string;
     department: string | null; status: string;
     desk_position: { floor: number; x: number; z: number };
+    avatar_variant: string;
     current_task: { code: string; title: string; status: string; progress: number } | null;
     metrics: Record<string, number>;
   }>;
@@ -56,6 +58,32 @@ export default function WorldPage() {
   );
 
   const selected = data?.employees.find((e) => e.id === selectedId) ?? null;
+  const [swapping, setSwapping] = useState(false);
+  const [swapErr, setSwapErr] = useState("");
+
+  // swap the 3D character variant of the selected employee (owner/manager API)
+  const swapVariant = useCallback(async (variant: string) => {
+    if (!selected || swapping) return;
+    setSwapping(true);
+    setSwapErr("");
+    try {
+      await api.put(`/api/employees/${selected.id}/appearance`, { variant });
+      setData((d) =>
+        d
+          ? {
+              ...d,
+              employees: d.employees.map((e) =>
+                e.id === selected.id ? { ...e, avatar_variant: variant } : e,
+              ),
+            }
+          : d,
+      );
+    } catch (e) {
+      setSwapErr(String((e as Error).message ?? e));
+    } finally {
+      setSwapping(false);
+    }
+  }, [selected, swapping]);
 
   const gotoFloor = useCallback((f: number) => {
     setFloor(f);
@@ -190,8 +218,8 @@ export default function WorldPage() {
             </div>
           </div>
           <div className="rounded-xl border border-white/10 bg-slate-950/75 px-2.5 py-1.5 text-[9.5px] text-slate-400 backdrop-blur">
-            GLB character rig: <code className="text-brand-400">/models/Soldier.glb</code> ·
-            swap any GLTF to reskin the workforce
+           6 looks available · GLB rig <code className="text-brand-400">/models/Soldier.glb</code>{" "}
+            +5 procedural styles — swap per employee from their panel
           </div>
         </div>
       </div>
@@ -255,6 +283,39 @@ export default function WorldPage() {
             <Stat label="Done" value={selected.metrics?.tasks_completed ?? 0} />
             <Stat label="Failed" value={selected.metrics?.tasks_failed ?? 0} />
             <Stat label="Success" value={`${selected.metrics?.success_rate ?? 100}%`} />
+          </div>
+
+          {/* ── appearance swap (3D character) ── */}
+          <div className="mt-3">
+            <div className="mb-1.5 flex items-center justify-between">
+              <div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">
+                3D Appearance
+              </div>
+              {swapErr && <div className="text-[9px] text-rose-400">{swapErr}</div>}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {CHAR_VARIANTS.map((v) => {
+                const active = (selected.avatar_variant ?? "soldier") === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    disabled={swapping}
+                    onClick={() => swapVariant(v.id)}
+                    title={v.hint}
+                    className={`rounded-md px-2 py-1 text-[10px] font-semibold transition disabled:opacity-50 ${
+                      active
+                        ? "bg-brand-500 text-white"
+                        : "bg-white/10 text-slate-300 hover:bg-white/20"
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-1 text-[9px] text-slate-600">
+              Swaps live in the building · persists to the database (owner/manager)
+            </div>
           </div>
 
           <div className="mt-3 flex gap-2">

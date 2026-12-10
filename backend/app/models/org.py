@@ -71,6 +71,9 @@ class Employee(Base):
         },
     )
     desk_position: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # 3D world anchor
+    # 3D character appearance — swappable at runtime without touching app logic:
+    # "soldier" = GLB rig (public/models/*.glb), others = procedural style variants.
+    avatar_variant: Mapped[str] = mapped_column(String(40), default="soldier")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

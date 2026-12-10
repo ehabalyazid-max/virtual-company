@@ -2,14 +2,16 @@
 
 /**
  * WorldScene: camera rig (Orbit mode + Walk mode with WASD/pointer-lock),
- * floor switching, employee entities, crosshair/click selection.
+ * floor switching, employee entities (swappable character variants + desks),
+ * warm shadowed lighting, crosshair/click selection.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, PointerLockControls } from "@react-three/drei";
 import * as THREE from "three";
-import { Building } from "./building";
+import { Building, Desk } from "./building";
 import { Character, useGLTFSource, type CharStatus } from "./character";
+import { DEFAULT_VARIANT } from "./variants";
 
 export type WorldEmployee = {
   id: number;
@@ -19,6 +21,7 @@ export type WorldEmployee = {
   department: string | null;
   status: CharStatus;
   desk_position: { floor: number; x: number; z: number };
+  avatar_variant?: string;
   current_task: { code: string; title: string; status: string; progress: number } | null;
 };
 
@@ -201,6 +204,8 @@ function EmployeeEntities({
                 onSelect(e.id);
               }}
             >
+              {/* workstation behind the employee */}
+              <Desk position={[0, 0, 0.95]} />
               {/* invisible-but-raycastable hitbox for crosshair selection */}
               <mesh position={[0, 1.1, 0]}>
                 <boxGeometry args={[1.2, 2.3, 1.2]} />
@@ -211,6 +216,7 @@ function EmployeeEntities({
                 title={e.title}
                 status={e.status}
                 deptColor={DEPT_COLORS[e.department ?? ""] ?? "#94a3b8"}
+                variant={e.avatar_variant ?? DEFAULT_VARIANT}
                 selected={selectedId === e.id}
                 source={source}
                 position={[0, 0, 0]}
@@ -230,18 +236,47 @@ export function WorldScene(props: SceneProps) {
   return (
     <Canvas
       dpr={[1, 1.75]}
-      shadows={false}
+      shadows
       camera={{ position: [16, yBase + 9, 22], fov: 50, near: 0.1, far: 400 }}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
+      gl={{
+        antialias: true,
+        powerPreference: "high-performance",
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.05,
+      }}
       onPointerMissed={() => props.onSelect(null)}
       style={{ background: "transparent" }}
     >
-      {/* lighting */}
-      <ambientLight intensity={0.75} />
-      <directionalLight position={[30, 40, 20]} intensity={1.15} />
-      <directionalLight position={[-25, 20, -15]} intensity={0.35} color="#93c5fd" />
-      <hemisphereLight args={["#dbeafe", "#0f172a", 0.35]} />
-      <fog attach="fog" args={["#0b1220", 60, 190]} />
+      {/* lighting — warm key with shadows, cool fill, soft ambient */}
+      <ambientLight intensity={0.42} />
+      <hemisphereLight args={["#e2e8f0", "#334155", 0.5]} />
+      <directionalLight
+        castShadow
+        position={[26, 38, 18]}
+        intensity={1.7}
+        color="#fff3dd"
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-48}
+        shadow-camera-right={48}
+        shadow-camera-top={44}
+        shadow-camera-bottom={-24}
+        shadow-camera-near={1}
+        shadow-camera-far={120}
+        shadow-bias={-0.0004}
+      />
+      <directionalLight position={[-24, 20, -16]} intensity={0.45} color="#93c5fd" />
+      {/* soft interior glow per floor center */}
+      {[0, 1, 2].map((f) => (
+        <pointLight
+          key={f}
+          position={[0, f * FLOOR_HEIGHT + 3.2, 0]}
+          intensity={18}
+          distance={26}
+          decay={2}
+          color="#fef3c7"
+        />
+      ))}
+      <fog attach="fog" args={["#0b1220", 70, 210]} />
 
       {/* building + employees on visible floor (all floors rendered for exterior view) */}
       <Building />

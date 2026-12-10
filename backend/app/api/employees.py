@@ -10,10 +10,13 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Department, Employee, Task, User
-from app.security import CurrentUser, RequireOwner
+from app.security import CurrentUser, RequireManager, RequireOwner
 from app.services.audit import audit
 
 router = APIRouter(prefix="/api/employees", tags=["employees"])
+
+# Swappable 3D character variants (frontend renders each; "soldier" = GLB rig).
+VALID_VARIANTS = {"soldier", "executive", "engineer", "casual", "formal", "creative"}
 
 
 def _emp_out(e: Employee, dept: Department | None, manager: Employee | None) -> dict[str, Any]:
@@ -27,6 +30,7 @@ def _emp_out(e: Employee, dept: Department | None, manager: Employee | None) -> 
         "status": e.status, "current_task_id": e.current_task_id,
         "performance_metrics": e.performance_metrics,
         "desk_position": e.desk_position,
+        "avatar_variant": e.avatar_variant or "soldier",
         "is_active": e.is_active,
         "has_login": bool(e.user),
     }
@@ -100,3 +104,24 @@ def set_status(employee_id: int, body: StatusBody, owner: RequireOwner,
     audit(db, action="employee.status_changed", actor=owner, entity_type="employee",
           entity_id=e.id, detail={"from": old, "to": body.status}, commit=True)
     return {"id": e.id, "status": e.status}
+
+
+class AppearanceBody(BaseModel):
+    variant: str
+
+
+@router.put("/{employee_id}/appearance")
+def set_appearance(employee_id: int, body: AppearanceBody, actor: RequireManager,
+                   db: Annotated[Session, Depends(get_db)]):
+    """Owner/manager swaps the employee's 3D character variant (hot, no rebuild)."""
+    if body.variant not in VALID_VARIANTS:
+        raise HTTPException(status_code=422,
+                            detail=f"variant must be one of {sorted(VALID_VARIANTS)}")
+    e = db.get(Employee, employee_id)
+    if not e:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    old = e.avatar_variant or "soldier"
+    e.avatar_variant = body.variant
+    audit(db, action="employee.appearance_changed", actor=actor, entity_type="employee",
+          entity_id=e.id, detail={"from": old, "to": body.variant}, commit=True)
+    return {"id": e.id, "avatar_variant": e.avatar_variant}

@@ -289,15 +289,17 @@ def seed() -> None:
             dept_map[code] = d
         db.flush()
 
-        # Employees
+        # Employees — avatar_variant = SEED appearance mix (swappable at runtime)
+        SEED_VARIANTS = ["executive", "soldier", "engineer", "casual", "formal", "creative"]
         emp_map: dict[str, Employee] = {}
-        for spec in EMPLOYEES:
+        for i, spec in enumerate(EMPLOYEES):
             e = Employee(
                 company_id=1, employee_code=spec["code"], name=spec["name"], title=spec["title"],
                 department_id=dept_map[spec["dept"]].id,
                 job_description=spec["description"], system_instructions=spec["instructions"],
                 skills=spec["skills"], allowed_tools=spec["tools"], permissions=spec["perms"],
                 status=spec["status"], desk_position=spec["desk"],
+                avatar_variant=SEED_VARIANTS[i % len(SEED_VARIANTS)],
             )
             db.add(e)
             emp_map[spec["code"]] = e

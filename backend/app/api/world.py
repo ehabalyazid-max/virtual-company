@@ -50,6 +50,7 @@ def world_state(user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
                 "department": next((d.name for d in depts if d.id == e.department_id), None),
                 "status": e.status,
                 "desk_position": e.desk_position or {"floor": 0, "x": 0, "z": 0},
+                "avatar_variant": e.avatar_variant or "soldier",
                 "current_task": (
                     {"id": task_by_emp[e.id].id, "code": task_by_emp[e.id].code,
                      "title": task_by_emp[e.id].title, "status": task_by_emp[e.id].status,

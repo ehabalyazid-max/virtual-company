@@ -54,8 +54,13 @@ class ProfileResponse(BaseModel):
 def login(body: LoginRequest, db: Annotated[Session, Depends(get_db)]):
     user = db.execute(select(User).where(User.email == body.email.lower())).scalar_one_or_none()
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
-        audit(db, action="auth.login_failed", actor_name=body.email,
-              detail={"email": body.email}, commit=True)
+        try:
+            audit(db, action="auth.login_failed", actor_name=body.email,
+                  detail={"email": body.email}, commit=True)
+        except Exception:
+            # best-effort: never block the auth response (e.g. bootstrap DB
+            # with no company row yet — FK would reject the audit entry)
+            db.rollback()
         raise HTTPException(status_code=401, detail="Invalid credentials")
     audit(db, action="auth.login", actor=user, commit=True)
     return TokenResponse(
