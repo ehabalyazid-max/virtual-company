@@ -54,6 +54,17 @@ npm run dev                    # http://localhost:3000 (يمرّر /api إلى :
 
 ---
 
+## 🌐 Live Deployments (Vercel + Supabase)
+
+| Service | URL | Notes |
+|---|---|---|
+| **Frontend (console)** | https://virtual-company-snowy.vercel.app | Next.js on Vercel — rewrites `/api/*` to the backend (server-side) |
+| **Backend API (FastAPI)** | https://virtual-company-api.vercel.app | Vercel Python runtime (zero-config ASGI, `backend/app/main.py`) |
+| **Database (PostgreSQL 17)** | Supabase project `virtual-company-db` | Shared IPv4 pooler — transaction mode, port 6543, prepared statements off |
+| **Source** | https://github.com/ehabalyazid-max/virtual-company | `main` branch |
+
+Backend env vars on Vercel: `DATABASE_URL`, `SECRET_KEY`, `CORS_ORIGINS`, `ENVIRONMENT=production`, `DEBUG=false`; frontend env: `API_PROXY_TARGET`. Local development still runs on SQLite + `http://127.0.0.1:8000` with zero setup.
+
 ## 🔑 حسابات الاختبار (SEED — بيانات تجريبية)
 
 | الدور | Email | Password |
