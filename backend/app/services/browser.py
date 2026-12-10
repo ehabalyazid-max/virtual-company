@@ -40,9 +40,154 @@ _INSTALL_LOCK = threading.Lock()
 _INSTALL: dict[str, Any] = {"done": False, "installing": False, "error": ""}
 
 
+def _prune_site_packages() -> int:
+    """Delete packages/files we don't need at runtime to free /tmp space
+    (Vercel gives the function ~512MB total, deps take ~300MB). Returns MB freed."""
+    import shutil
+    freed = 0
+    prune_names = {
+        "zstandard", "uvloop", "greenlet", "langsmith", "xxhash", "pygments",
+        "pytest", "_pytest", "pluggy", "iniconfig", "ruff", "coverage",
+        "langgraph", "langchain_core", "langchain_openai", "langchain",
+        "httptools", "watchfiles", "tokenizers", "tqdm",
+    }
+    for sp in Path("/tmp/_vc_deps/lib").glob("python*/site-packages"):
+        for name in prune_names:
+            d = sp / name
+            if d.exists():
+                try:
+                    freed += sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+                    shutil.rmtree(d, ignore_errors=True)
+                except Exception:
+                    pass
+        # bytecode caches
+        for pyc in list(sp.rglob("__pycache__")):
+            try:
+                freed += sum(f.stat().st_size for f in pyc.rglob("*") if f.is_file())
+                shutil.rmtree(pyc, ignore_errors=True)
+            except Exception:
+                pass
+        # playwright ships an ffmpeg build we never use (no video recording)
+        drv = sp / "playwright" / "driver"
+        if drv.is_dir():
+            for f in drv.glob("ffmpeg*"):
+                try:
+                    freed += f.stat().st_size if f.is_file() else sum(
+                        x.stat().st_size for x in f.rglob("*") if x.is_file())
+                    shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink()
+                except Exception:
+                    pass
+    return freed // (1024 * 1024)
+
+
+class _ByteStream:
+    """Buffered exact-reader over a urllib response (sequential zip parsing)."""
+
+    def __init__(self, resp, chunk: int = 1 << 20):
+        self._r = resp
+        self._b = bytearray()
+        self._i = 0
+        self._chunk = chunk
+
+    def _fill(self, n: int) -> None:
+        while len(self._b) - self._i < n:
+            c = self._r.read(self._chunk)
+            if not c:
+                raise EOFError("zip stream ended unexpectedly")
+            self._b += c
+            if self._i > (1 << 22):
+                del self._b[: self._i]
+                self._i = 0
+
+    def exact(self, n: int) -> bytes:
+        self._fill(n)
+        out = bytes(self._b[self._i:self._i + n])
+        self._i += n
+        return out
+
+    def skip(self, n: int) -> None:
+        while n > 0:
+            self._fill(1)
+            k = min(n, len(self._b) - self._i)
+            self._i += k
+            n -= k
+
+
+def _stream_install(url: str, dest: Path, deadline: float) -> None:
+    """Download a browser zip AND extract it in one pass — the archive itself
+    is never stored (zip114MB + files261MB would not fit Vercel's /tmp)."""
+    import struct
+    import urllib.request
+    import zlib
+
+    dest.mkdir(parents=True, exist_ok=True)
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    resp = urllib.request.urlopen(req, timeout=90)
+    rs = _ByteStream(resp)
+    files = 0
+    while True:
+        if time.time() > deadline:
+            raise TimeoutError("browser download exceeded time budget")
+        sig = rs.exact(4)
+        # central-directory records mean every local entry is already extracted
+        if sig in (b"PK\x05\x06", b"PK\x01\x02"):
+            break
+        if sig != b"PK\x03\x04":
+            raise RuntimeError(f"unexpected zip signature {sig!r}")
+        (ver, flags, method, _mt, _md, crc, cs, us, nlen, elen) = struct.unpack(
+            "<HHHHHIIIHH", rs.exact(26))
+        if flags & 0x8:
+            raise RuntimeError("zip uses data descriptors — unsupported")
+        name = rs.exact(nlen).decode("utf-8", "replace")
+        rs.skip(elen)
+        if name.endswith("/"):
+            (dest / name).mkdir(parents=True, exist_ok=True)
+            continue
+        target = dest / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        running_crc = 0
+        with open(target, "wb") as out:
+            if method == 0:                       # stored
+                remain = cs
+                while remain:
+                    if time.time() > deadline:
+                        raise TimeoutError("browser download exceeded time budget")
+                    chunk = rs.exact(min(remain, 1 << 20))
+                    out.write(chunk)
+                    running_crc = zlib.crc32(chunk, running_crc)
+                    remain -= len(chunk)
+            elif method == 8:                     # deflate
+                dec = zlib.decompressobj(-15)
+                remain = cs
+                while remain:
+                    if time.time() > deadline:
+                        raise TimeoutError("browser download exceeded time budget")
+                    chunk = rs.exact(min(remain, 1 << 20))
+                    remain -= len(chunk)
+                    data = dec.decompress(chunk)
+                    out.write(data)
+                    running_crc = zlib.crc32(data, running_crc)
+                tail = dec.flush()
+                out.write(tail)
+                running_crc = zlib.crc32(tail, running_crc)
+            else:
+                raise RuntimeError(f"unsupported zip method {method}")
+        if crc and running_crc != crc:
+            raise RuntimeError(f"crc mismatch for {name}")
+        files += 1
+        if time.time() > deadline:
+            raise TimeoutError("browser download exceeded time budget")
+    # markers playwright expects (skip re-validation on every cold start)
+    (dest / "INSTALLATION_COMPLETE").write_text("")
+    (dest / "DEPENDENCIES_VALIDATED").write_text("")
+    if files < 5:
+        raise RuntimeError(f"zip extracted only {files} files — refusing")
+
+
 def ensure_browser(timeout: int = 280) -> str:
-    """Install Chromium into PLAYWRIGHT_BROWSERS_PATH on first use (no-op if
-    already present). Returns "" when ready, Arabic error message otherwise."""
+    """Install Chromium headless shell into PLAYWRIGHT_BROWSERS_PATH on first
+    use. Space-safe for Vercel: prunes unused deps, then streams the zip
+    straight to disk files (never stores the archive). Returns "" when ready."""
     if _INSTALL["done"]:
         return ""
     with _INSTALL_LOCK:
@@ -51,35 +196,21 @@ def ensure_browser(timeout: int = 280) -> str:
         if _INSTALL["error"] and not _INSTALL["installing"]:
             return _INSTALL["error"]
         _INSTALL["installing"] = True
+        deadline = time.time() + timeout
         try:
-            # already downloaded? (full chromium OR the lighter headless shell)
+            # 1) already downloaded? (full chromium OR the lighter shell)
             bdir = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH",
                                        "/tmp/pw-browsers"))
             if bdir.exists() and any(bdir.glob("chromium*")):
                 _INSTALL.update(done=True, installing=False, error="")
                 return ""
-        except Exception:
-            pass
-        try:
-            import shutil
+            # 2) free space: drop runtime packages we don't need
+            freed = _prune_site_packages()
+            _last_prune = freed  # noqa: F841 (diagnostics only)
+            # 3) ask playwright where the shell goes and where to fetch it
             import subprocess
             import sys
-            # clear leftovers from previously failed installs (warm instances
-            # keep their /tmp — partial archives fill the disk fast)
-            bdir = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH",
-                                       "/tmp/pw-browsers"))
-            try:
-                if bdir.exists():
-                    shutil.rmtree(bdir, ignore_errors=True)
-                for tmp in Path("/tmp").glob("playwright*"):
-                    shutil.rmtree(tmp, ignore_errors=True) if tmp.is_dir() else tmp.unlink(missing_ok=True)
-            except Exception:
-                pass
-            def _free_mb() -> int:
-                st = os.statvfs("/tmp")
-                return int(st.f_bavail * st.f_frsize / (1024 * 1024))
             env = dict(os.environ)
-            # make sure the child python sees the same site-packages as we do
             try:
                 import playwright as _pwm
                 _sp = str(Path(_pwm.__file__).resolve().parent.parent)
@@ -87,26 +218,44 @@ def ensure_browser(timeout: int = 280) -> str:
                     [x for x in [_sp, env.get("PYTHONPATH", "")] if x])
             except Exception:
                 pass
-            # --only-shell: download just chromium-headless-shell (≈110 MB)
-            # instead of full Chromium — the function disk is tight (ENOSPC).
             r = subprocess.run(
                 [sys.executable, "-m", "playwright", "install",
-                 "chromium", "--only-shell"],
-                env=env, capture_output=True, text=True,
-                timeout=timeout,
+                 "chromium", "--only-shell", "--dry-run"],
+                env=env, capture_output=True, text=True, timeout=60,
             )
-            if r.returncode != 0:
+            loc = url = None
+            for line in (r.stdout or "").splitlines():
+                if "Install location:" in line:
+                    loc = line.split(":", 1)[1].strip()
+                elif "Download url:" in line:
+                    url = line.split(":", 1)[1].strip()
+            if not loc or not url:
                 msg = (r.stderr or r.stdout or "").strip()[-300:]
-                _INSTALL.update(
-                    installing=False,
-                    error=f"فشل تثبيت المتصفح (مساحة حرة في /tmp: "
-                          f"{_free_mb()}MB): {msg}",
-                )
+                _INSTALL.update(installing=False,
+                                error=f"تعذّر تحديد رابط المتصفح: {msg}")
                 return _INSTALL["error"]
+            dest = Path(loc)
+            # 4) clean leftovers from failed attempts, then stream-install
+            import shutil
+            if dest.exists():
+                shutil.rmtree(dest, ignore_errors=True)
+            for tmp in Path("/tmp").glob("playwright*"):
+                shutil.rmtree(tmp, ignore_errors=True) if tmp.is_dir() \
+                    else tmp.unlink(missing_ok=True)
+            _stream_install(url, dest, deadline)
+            # 5) sanity: the executable playwright will launch must exist
+            exe = dest / "chrome-headless-shell-linux64" / "chrome-headless-shell"
+            if not exe.exists():
+                cands = list(dest.rglob("chrome-headless-shell"))
+                if not cands:
+                    raise RuntimeError("installed but executable not found")
             _INSTALL.update(done=True, installing=False, error="")
             return ""
         except Exception as exc:
-            _INSTALL.update(installing=False, error=f"خطأ تثبيت المتصفح: {exc}")
+            st = os.statvfs("/tmp")
+            free_mb = int(st.f_bavail * st.f_frsize / 2**20)
+            _INSTALL.update(installing=False,
+                            error=f"خطأ تثبيت المتصفح (حرة {free_mb}MB): {exc}")
             return _INSTALL["error"]
 
 

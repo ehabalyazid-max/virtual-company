@@ -1,7 +1,7 @@
-# VIRTUAL COMPANY — backend requirements
+# VIRTUAL COMPANY — backend requirements (production)
 # Core
 fastapi>=0.115,<1
-uvicorn[standard]>=0.30,<1
+uvicorn>=0.30,<1
 sqlalchemy>=2.0.30,<3
 alembic>=1.13,<2
 pydantic>=2.7,<3
@@ -13,11 +13,8 @@ PyJWT>=2.8,<3
 psycopg[binary]>=3.1,<4
 # HTTP client (AI providers, integrations)
 httpx>=0.27,<1
-# Optional: LangGraph agent graph (falls back to built-in engine if absent)
-langgraph>=0.2,<1
-# Browser automation (agent opens real links + live screenshots)
+# Browser automation (agent opens real links + live screenshots).
+# NOTE: intentionally NOT pulling langgraph here — /tmp on Vercel is tight;
+# the orchestrator falls back to the built-in engine automatically.
 playwright>=1.45,<2
-# Dev / test
-pytest>=8,<9
-pytest-asyncio>=0.23,<1
-ruff>=0.5,<1
+# Dev/test deps live in requirements-dev.txt (kept out of the deploy bundle)

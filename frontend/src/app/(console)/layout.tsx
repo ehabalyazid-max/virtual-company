@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 const NAV = [
   { section: "القيادة", items: [
     { href: "/overview", label: "نظرة عامة", icon: "◈" },
-    { href: "/world", label: "المبنى ثلاثي الأبعاد", icon: "🏢" },
+    { href: "/world", label: "خريطة المقر", icon: "🗺" },
     { href: "/conversations", label: "محادثات الذكاء الاصطناعي", icon: "💬" },
   ]},
   { section: "المؤسسة", items: [
@@ -141,7 +141,7 @@ export default function ConsoleLayout({
               {theme === "dark" ? "☀️" : "🌙"}
             </button>
             <Link href="/world" className="btn-primary px-3 py-1.5 text-xs">
-              🏢 دخول المبنى
+              🗺 خريطة المقر
             </Link>
             <button
               className="btn-ghost px-3 py-1.5 text-xs"
