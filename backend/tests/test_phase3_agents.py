@@ -143,6 +143,7 @@ def test_employee_cannot_switch_provider(client, db):
     from seed import seed
     seed()
     emp_H = _login(client, "creator@virtualcompany.test", "Staff!Demo123")
+    emp_H = {**emp_H, "X-Settings-Password": "01033933754"}
     r = client.put("/api/settings/ai-provider", headers=emp_H,
                    json={"provider": "openai", "model": "gpt-4o"})
     assert r.status_code == 403
@@ -152,6 +153,7 @@ def test_owner_can_switch_provider_to_mock(client, db):
     from seed import seed
     seed()
     H = _owner(client)
+    H = {**H, "X-Settings-Password": "01033933754"}
     r = client.put("/api/settings/ai-provider", headers=H,
                    json={"provider": "mock", "model": "mock-1"})
     assert r.status_code == 200 and r.json()["is_active"]
@@ -213,18 +215,16 @@ def test_policy_update_requires_owner(client, db):
     assert r.status_code == 201
 
 
-def test_restricted_knowledge_has_acl(client, db):
-    """Employee outside allow-list must not see restricted pricing doc."""
+def test_knowledge_is_company_wide(client, db):
+    """Owner decision: every agent sees the whole knowledge base (no ACL)."""
     from seed import seed
     from app.api.memory import search_knowledge
     from app.models import Employee
     seed()
-    # content creator (marketing) is NOT on the pricing allow-list
     creator = db.execute(select(Employee).where(
         Employee.employee_code == "VC-009")).scalar_one()
     res = search_knowledge(db, "pricing discount", creator)
-    assert all("Pricing" not in r["title"] for r in res)
-    # owner sees it
+    assert any("Pricing" in r["title"] for r in res)
     res_owner = search_knowledge(db, "pricing discount", None, is_owner=True)
     assert any("Pricing" in r["title"] for r in res_owner)
 

@@ -12,7 +12,7 @@ export default function Home() {
   }, [token, router]);
   return (
     <div className="flex h-screen items-center justify-center text-slate-400">
-      Loading…
+      جارٍ التحميل…
     </div>
   );
 }

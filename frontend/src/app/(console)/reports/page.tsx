@@ -32,18 +32,18 @@ export default function ReportsPage() {
   return (
     <div>
       <PageHeader
-        title="Reports"
-        subtitle="Aggregated from real system data — no fabricated numbers"
+        title="التقارير"
+        subtitle="مجمّعة من بيانات النظام الحقيقية — لا أرقام مُختلقة"
         actions={
           <div className="flex gap-2">
             <select className="input w-36" value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="tasks">Tasks report</option>
-              <option value="department">Department report</option>
-              <option value="project">Project report</option>
+              <option value="tasks">تقرير المهام</option>
+              <option value="department">تقرير الأقسام</option>
+              <option value="project">تقرير المشاريع</option>
             </select>
-            <input className="input w-44" placeholder="Report title (optional)"
+            <input className="input w-44" placeholder="عنوان التقرير (اختياري)"
                    value={title} onChange={(e) => setTitle(e.target.value)} />
-            <button className="btn-primary" onClick={generate}>⚡ Generate</button>
+            <button className="btn-primary" onClick={generate}>⚡ توليد</button>
           </div>
         }
       />
@@ -65,11 +65,11 @@ export default function ReportsPage() {
             <p className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-slate-500">
               {r.summary}
             </p>
-            <div className="mt-2 text-[10px] text-slate-400">by {r.generated_by}</div>
+            <div className="mt-2 text-[10px] text-slate-400">بواسطة {r.generated_by}</div>
           </Card>
         ))}
       </div>
-      {rows?.length === 0 && <EmptyState title="No reports yet." />}
+      {rows?.length === 0 && <EmptyState title="لا تقارير بعد." />}
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"

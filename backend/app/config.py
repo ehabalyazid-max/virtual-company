@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     # read_only: tools may only fetch/inspect. write tools require owner approval.
     tools_mode: str = "read_only"
 
+    # Extra password gate for the Settings area (owner asked: settings locked
+    # behind a password on top of the normal login session).
+    settings_password: str = "01033933754"
+
     # --- CORS ---
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 

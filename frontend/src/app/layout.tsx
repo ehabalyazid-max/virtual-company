@@ -3,8 +3,8 @@ import "./globals.css";
 import { ThemeProvider } from "@/stores/theme-provider";
 
 export const metadata: Metadata = {
-  title: "VIRTUAL COMPANY — 3D AI Corporate Simulation",
-  description: "A realistic 3D company building with 15 specialized AI agent employees.",
+  title: "VIRTUAL COMPANY — محاكاة الشركة الذكية ثلاثية الأبعاد",
+  description: "شركة افتراضية كاملة بموظفين ذكاء اصطناعي ومبنى ثلاثي الأبعاد — لوحة تحكم المالك.",
 };
 
 const themeInit = `
@@ -18,7 +18,7 @@ try {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>

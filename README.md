@@ -39,7 +39,7 @@ docker compose up --build
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m seed                 # بيانات تجريبية SEED (معلَّمة بوضوح)
+python -m seed                # تهيئة دنيوية: شركة + حساب المالك فقط (بدون بيانات تجريبية)
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -65,10 +65,19 @@ npm run dev                    # http://localhost:3000 (يمرّر /api إلى :
 
 Backend env vars on Vercel: `DATABASE_URL`, `SECRET_KEY`, `CORS_ORIGINS`, `ENVIRONMENT=production`, `DEBUG=false`; frontend env: `API_PROXY_TARGET`. Local development still runs on SQLite + `http://127.0.0.1:8000` with zero setup.
 
-## 🔑 حسابات الاختبار (SEED — بيانات تجريبية)
+## 🔑 حساب الدخول (بدون بيانات تجريبية)
 
-| الدور | Email | Password |
+| الدور | اسم المستخدم / الإيميل | كلمة المرور |
 |---|---|---|
+| **Owner** (المدير الأعلى) | `ehabmgalyazid` (أو `ehab.galal@smell-smile.com`) | `01033933754` |
+| **كلمة مرور الإعدادات** (تفتح صفحة الإعدادات) | — | `01033933754` |
+
+> 🧹 **لا توجد أي بيانات Seed تجريبية** — الشركة تبدأ بقسم المالك فقط؛ تُنشئ الأقسام والموظفين
+> والمهام من الواجهة، وتحذفها وتمنح الصلاحيات كما تشاء (توظيف/فصل/صلاحيات من صفحة الموظفين).
+> 🖥 **متصفح الوكيل**: من صفحة المحادثات اطلب فتح أي رابط (مثال: `https://smell.systemerp.space/`)
+> وسترى شاشته الحيّة بزر «شاشة مباشرة».
+
+---|---|---|
 | **Owner** (المدير الأعلى) | `ehab.galal@smell-smile.com` | `01033933754` |
 | Manager (COO) | `coo@virtualcompany.test` | `Staff!Demo123` |
 | Employee (Content Creator) | `creator@virtualcompany.test` | `Staff!Demo123` |

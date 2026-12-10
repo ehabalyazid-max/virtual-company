@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,7 +14,18 @@ from app.models import ProviderConfig, Setting, User
 from app.security import CurrentUser, RequireOwner
 from app.services.audit import audit
 
-router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+async def settings_gate(
+    x_settings_password: Annotated[str | None, Header()] = None,
+) -> None:
+    """Settings area is locked behind its own password (owner request)."""
+    if x_settings_password != app_settings.settings_password:
+        raise HTTPException(status_code=401,
+                            detail="Settings locked — X-Settings-Password required")
+
+
+router = APIRouter(prefix="/api/settings", tags=["settings"],
+                   dependencies=[Depends(settings_gate)])
 
 KNOWN_PROVIDERS = {"mock", "ollama", "openai", "anthropic", "arena"}
 

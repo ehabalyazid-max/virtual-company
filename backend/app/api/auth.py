@@ -1,6 +1,7 @@
 """Auth API: login (JSON) + current user profile."""
 from __future__ import annotations
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,16 +18,20 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 class LoginRequest(BaseModel):
-    # plain format check — seed uses reserved .test domain on purpose
+    # username (e.g. "ehabmgalyazid") OR email — both accepted
     email: str
     password: str
 
     @field_validator("email")
     @classmethod
     def _emailish(cls, v: str) -> str:
+        # accepts an email OR a plain username (letters/digits/._-)
         v = v.strip().lower()
-        if "@" not in v or "." not in v.split("@")[-1]:
-            raise ValueError("invalid email format")
+        if "@" in v:
+            if "." not in v.split("@")[-1]:
+                raise ValueError("invalid email format")
+        elif not re.fullmatch(r"[a-z0-9._-]{3,64}", v):
+            raise ValueError("invalid username format")
         return v
 
 
@@ -52,7 +57,10 @@ class ProfileResponse(BaseModel):
 
 @router.post("/login", response_model=TokenResponse)
 def login(body: LoginRequest, db: Annotated[Session, Depends(get_db)]):
-    user = db.execute(select(User).where(User.email == body.email.lower())).scalar_one_or_none()
+    ident = body.email.lower()
+    user = db.execute(
+        select(User).where((User.email == ident) | (User.username == ident))
+    ).scalar_one_or_none()
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
         try:
             audit(db, action="auth.login_failed", actor_name=body.email,

@@ -88,31 +88,29 @@
     <div class="badge">✅ النظام يعمل — افتح المعاينة المباشرة وسجّل الدخول</div>
   </div>
 
-  <h2>🔑 حسابات الدخول (بيانات اختبار SEED)</h2>
+  <h2>🔑 حساب الدخول</h2>
   <div class="cards">
 
     <div class="card owner">
-      <div class="role">👑 Owner — المدير الأعلى</div>
-      <div class="name">الحساب الأساسي — حسابك (كل الصلاحيات)</div>
-      <div class="field"><span><label>EMAIL</label><br><code>ehab.galal@smell-smile.com</code></span></div>
+      <div class="role">👑 Owner — المالك</div>
+      <div class="name">حسابك — كل الصلاحيات (بدون أي بيانات تجريبية)</div>
+      <div class="field"><span><label>USERNAME</label><br><code>ehabmgalyazid</code></span></div>
       <div class="field"><span><label>PASSWORD</label><br><code class="pw">01033933754</code></span></div>
-      <button class="copy" onclick="cp('ehab.galal@smell-smile.com | 01033933754', this)">📋 نسخ الإيميل والباسورد</button>
+      <button class="copy" onclick="cp('ehabmgalyazid | 01033933754', this)">📋 نسخ اسم المستخدم والباسورد</button>
     </div>
 
     <div class="card">
-      <div class="role">🧭 Manager — COO</div>
-      <div class="name">حساب مدير (صلاحيات متوسطة)</div>
-      <div class="field"><span><label>EMAIL</label><br><code>coo@virtualcompany.test</code></span></div>
-      <div class="field"><span><label>PASSWORD</label><br><code class="pw">Staff!Demo123</code></span></div>
-      <button class="copy" onclick="cp('coo@virtualcompany.test | Staff!Demo123', this)">📋 نسخ البيانات</button>
+      <div class="role">⚙️ Settings — كلمة مرور الإعدادات</div>
+      <div class="name">صفحة الإعدادات مقفلة بكلمة مرور منفصلة</div>
+      <div class="field"><span><label>SETTINGS PASSWORD</label><br><code class="pw">01033933754</code></span></div>
+      <button class="copy" onclick="cp('01033933754', this)">📋 نسخ كلمة مرور الإعدادات</button>
     </div>
 
     <div class="card">
-      <div class="role">✍️ Employee — Content Creator</div>
-      <div class="name">حساب موظف عادي (صلاحيات محدودة)</div>
-      <div class="field"><span><label>EMAIL</label><br><code>creator@virtualcompany.test</code></span></div>
-      <div class="field"><span><label>PASSWORD</label><br><code class="pw">Staff!Demo123</code></span></div>
-      <button class="copy" onclick="cp('creator@virtualcompany.test | Staff!Demo123', this)">📋 نسخ البيانات</button>
+      <div class="role">🧹 صفر بيانات تجريبية</div>
+      <div class="name">النظام يبدأ فارغًا — أنت تنشئ الأقسام والموظفين وتديرهم</div>
+      <div class="field"><span><label>ADMIN</label><br><code>توظيف · فصل · صلاحيات · حذف</code></span></div>
+      <button class="copy" onclick="cp('أضف قسمًا من صفحة الأقسام ثم وظّف موظفًا من صفحة الموظفين', this)">📋 نسخ خطوات البدء</button>
     </div>
 
   </div>
@@ -120,27 +118,29 @@
   <h2>🔗 روابط سريعة</h2>
   <div class="links">
     <a class="link" href="./">🏠 صفحة الدخول (Login)<small>افتح المعاينة وسجّل الدخول بحساب المالك</small></a>
-    <a class="link" href="./world">🏢 المبنى ثلاثي الأبعاد<small>WASD + ماوس · تبديل الطوابق · اختر الموظفين</small></a>
+    <a class="link" href="./world">🏢 المبنى ثلاثي الأبعاد<small>طابق واحد منظّم · WASD + ماوس · اختر الموظفين</small></a>
     <a class="link" href="./overview">📊 لوحة التحكم<small>إحصائيات حيّة للمهام والموظفين</small></a>
-    <a class="link" href="./conversations">💬 محادثة مع الـ CEO<small>اكتب أمرك وسيوزّعه على الموظفين</small></a>
+    <a class="link" href="./conversations">💬 محادثة + شاشة متصفح مباشر<small>افتح أي رابط (Odoo…) وشاهد لقطة حية أثناء عمل الوكيل</small></a>
     <a class="link" href="http://localhost:8000/api/docs" target="_blank">📖 Swagger API<small>توثيق الـ API التفاعلي</small></a>
-    <a class="link" href="./settings">⚙️ إعدادات الذكاء الاصطناعي<small>تبديل المزوّد: mock / ollama / openai / anthropic</small></a>
+    <a class="link" href="./settings">⚙️ الإعدادات (مقفلة بكلمة مرور)<small>تبديل المزوّد + تصدير/استيراد بيانات الشركة</small></a>
   </div>
 
   <h2>✨ ملخص النظام</h2>
   <div class="feats">
-    <div class="feat">🏬 مبنى 3 طوابق بـ 9 أقسام وشخصيات GLB حقيقية</div>
-    <div class="feat">🤖 15 موظف AI بمهارات وأدوات وصلاحيات لكل واحد</div>
-    <div class="feat">🧠 CEO يجزّئ أوامرك لمهام وينفّذها بتوثيق كامل</div>
+    <div class="feat">🖥 متصفح حقيقي للوكيل — يفتح روابطك (Odoo) وتشاهد شاشته مباشرة</div>
+    <div class="feat">🏬 مبنى طابق واحد منظّم بغرف (اجتماعات، مالية، هندسة…) + ساحة خارجية</div>
+    <div class="feat">🌐 واجهة عربية كاملة RTL — لا إنجليزية في الموقع</div>
+    <div class="feat">👤 دخول باسم المستخدم ehabmgalyazid</div>
+    <div class="feat">🧹 صفر بيانات تجريبية — أنت تنشئ وتحذف وتمنح الصلاحيات</div>
     <div class="feat">⚖️ كل عمل حساس ينتظر موافقة المالك</div>
+    <div class="feat">🗑💬 المحادثات: حذف · تصدير · استيراد كل بيانات الشركة</div>
+    <div class="feat">🔌 تبديل مزوّد الذكاء الاصطناعي (mock/ollama/openai/anthropic/arena)</div>
     <div class="feat">🔒 سجل تدقيق غير قابل للتعديل + RBAC</div>
-    <div class="feat">🔌 تبديل مزوّد الذكاء الاصطناعي بدون إعادة بناء</div>
-    <div class="feat">📚 ذاكرة مشتركة + بحث RAG بصلاحيات وصول</div>
-    <div class="feat">✅ 33 اختبار (25 Backend + 8 Frontend) كلها ناجحة</div>
+    <div class="feat">✅ 33 اختبار باك إند + 8 واجهة — كلها ناجحة</div>
   </div>
 
   <div class="note">
-    ⚠️ <b>مهم:</b> هذه حسابات <b>اختبار (SEED)</b> لغرض التجربة فقط — غيّرها أو احذفها قبل النشر الفعلي.
+    ⚠️ <b>مهم:</b> لا توجد بيانات تجريبية إطلاقًا — المالك يبدأ بحسابه فقط ويُنشئ كل شيء من الواجهة.
     مسارات التشغيل: <code style="direction:ltr">docker compose up --build</code> (الإنتاج) أو تشغيل
     Backend و Frontend يدويًا كما في README. كل الأسرار (مفاتيح AI) تُوضع في ملف <code>.env</code> على الخادم فقط.
   </div>

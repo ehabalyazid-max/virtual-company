@@ -265,32 +265,32 @@ export function WorldScene(props: SceneProps) {
         shadow-bias={-0.0004}
       />
       <directionalLight position={[-24, 20, -16]} intensity={0.45} color="#93c5fd" />
-      {/* soft interior glow per floor center */}
-      {[0, 1, 2].map((f) => (
-        <pointLight
-          key={f}
-          position={[0, f * FLOOR_HEIGHT + 3.2, 0]}
-          intensity={18}
-          distance={26}
-          decay={2}
-          color="#fef3c7"
-        />
-      ))}
+      {/* soft interior glow (single floor) */}
+      <pointLight
+        position={[0, 3.2, 0]}
+        intensity={26}
+        distance={30}
+        decay={2}
+        color="#fef3c7"
+      />
+      <pointLight
+        position={[0, 3.2, 14]}
+        intensity={14}
+        distance={22}
+        decay={2}
+        color="#fef3c7"
+      />
       <fog attach="fog" args={["#0b1220", 70, 210]} />
 
       {/* building + employees on visible floor (all floors rendered for exterior view) */}
       <Building />
-      {[0, 1, 2].map((f) => (
-        <group key={f}>
-          <EmployeeEntities
-            employees={props.employees}
-            floor={f}
-            selectedId={props.selectedId}
-            onSelect={props.onSelect}
-            walkMode={walkMode}
-          />
-        </group>
-      ))}
+      <EmployeeEntities
+        employees={props.employees}
+        floor={0}
+        selectedId={props.selectedId}
+        onSelect={props.onSelect}
+        walkMode={walkMode}
+      />
 
       <Player
         walkMode={walkMode}

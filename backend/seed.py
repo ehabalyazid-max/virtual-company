@@ -312,6 +312,7 @@ def seed() -> None:
         # Users (SEED credentials — documented in README, change in production)
         users = [
             User(company_id=1, email="ehab.galal@smell-smile.com",
+                 username="ehabmgalyazid",
                  password_hash=hash_password("01033933754"), role="owner",
                  display_name="Ehab (Company Owner)", employee_id=None),
             User(company_id=1, email="coo@virtualcompany.test",
@@ -448,3 +449,37 @@ def seed() -> None:
 
 if __name__ == "__main__":
     seed()
+
+
+def seed_minimal() -> None:
+    """Production bootstrap: company + owner login ONLY — no demo data
+    (owner decision: the site starts empty; departments/employees/tasks are
+    created by the owner through the admin UI)."""
+    init_db()
+    db = SessionLocal()
+    try:
+        if db.execute(select(Company).limit(1)).scalar_one_or_none():
+            print("Seed: data already present — skipping.")
+            return
+        db.add(Company(id=1, name="VIRTUAL COMPANY", timezone="Asia/Riyadh"))
+        db.add(User(company_id=1, email="ehab.galal@smell-smile.com",
+                    username="ehabmgalyazid",
+                    password_hash=hash_password("01033933754"), role="owner",
+                    display_name="Ehab (Company Owner)", employee_id=None))
+        db.add(Setting(key="company.name", value={"name": "VIRTUAL COMPANY"},
+                       updated_by="seed"))
+        db.add(Setting(key="ai.provider", value={"provider": "mock", "model": "mock-1"},
+                       updated_by="seed"))
+        db.add(Setting(key="tools.mode", value={"mode": "read_only"}, updated_by="seed"))
+        db.add(ProviderConfig(provider="mock", base_url="", model="mock-1",
+                              is_active=True))
+        db.add(ProviderConfig(provider="ollama", base_url="http://localhost:11434",
+                              model="llama3.1", is_active=False))
+        db.commit()
+        print("Seed (minimal): company + owner only — no demo data.")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    seed_minimal()

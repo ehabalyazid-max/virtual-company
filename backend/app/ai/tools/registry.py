@@ -301,15 +301,20 @@ for _name, _desc, _etype in [
               _make(_etype), write=True, tags=["external", "sensitive"]))
 
 
+def _is_open_tool(name: str) -> bool:
+    """Read + browser tools are open to every agent (owner decision: agents
+    understand everything; the owner assigns write permissions per employee)."""
+    return name.startswith(("read:", "browser:"))
+
+
 def tools_for_employee(employee: Employee | None, include_external: bool = True) -> list[dict]:
-    """Filter registry by the employee's allowed_tools list (RBAC at tool level)."""
-    from app.security import has_permission
+    """All read/browser tools always + the employee's assigned write tools."""
     out = []
-    allowed = set(employee.allowed_tools) if employee else {"read:dashboard", "read:tasks"}
+    allowed = set(employee.allowed_tools) if employee else set()
     for name, t in TOOLS.items():
         if name.startswith("external:") and not include_external:
             continue
-        if name not in allowed:
+        if not (_is_open_tool(name) or name in allowed):
             continue
         if t.requires_permission and employee is not None:
             # permission checked at execution time with user context
@@ -331,7 +336,7 @@ def execute_tool(db: Session, employee: Employee | None, name: str, args: dict) 
     if not t:
         return {"error": f"unknown tool: {name}"}
     allowed = set(employee.allowed_tools) if employee else set()
-    if name not in allowed and not name.startswith("external:"):
+    if name not in allowed and not name.startswith("external:") and not _is_open_tool(name):
         return {"error": f"permission denied: {name} not in allowed_tools"}
     if t.requires_permission and employee is not None:
         # owner-blessed employees carry the permission code
@@ -366,3 +371,61 @@ def _coerce_args(args: dict) -> dict:
                 pass
         out[k] = v
     return out
+
+
+# ── browser tools: open external links (Odoo, dashboards…) with live shots ──
+def _t_browser_open(db: Session, emp: Employee | None, args: dict) -> dict:
+    from app.services import browser as B
+    return B.open_url(str(args.get("url", "")))
+
+
+def _t_browser_read(db: Session, emp: Employee | None, args: dict) -> dict:
+    from app.services import browser as B
+    return B.read_page()
+
+
+def _t_browser_click(db: Session, emp: Employee | None, args: dict) -> dict:
+    from app.services import browser as B
+    return B.click(str(args.get("selector", "")))
+
+
+def _t_browser_type(db: Session, emp: Employee | None, args: dict) -> dict:
+    from app.services import browser as B
+    return B.type_text(str(args.get("selector", "")), str(args.get("text", "")),
+                       submit=bool(args.get("submit", False)))
+
+
+def _t_browser_wait(db: Session, emp: Employee | None, args: dict) -> dict:
+    from app.services import browser as B
+    try:
+        secs = float(args.get("seconds", 2))
+    except (TypeError, ValueError):
+        secs = 2
+    return B.wait(secs)
+
+
+def _t_browser_back(db: Session, emp: Employee | None, args: dict) -> dict:
+    from app.services import browser as B
+    return B.go_back()
+
+
+_reg(Tool("browser:open", "Open a URL in the built-in browser (real web page). "
+          "Returns the page title + visible text + a live screenshot.",
+          _schema({"url": {"type": "string"}}, ["url"]), _t_browser_open,
+          tags=["read", "browser"]))
+_reg(Tool("browser:read", "Read the current page text (after browser:open)",
+          _schema({}), _t_browser_read, tags=["read", "browser"]))
+_reg(Tool("browser:click", "Click an element by CSS selector or visible text",
+          _schema({"selector": {"type": "string"}}, ["selector"]), _t_browser_click,
+          tags=["read", "browser"]))
+_reg(Tool("browser:type", "Fill a text field (CSS selector or falls back to the "
+          "first textbox) and optionally press Enter",
+          _schema({"selector": {"type": "string"}, "text": {"type": "string"},
+                   "submit": {"type": "boolean"}},
+                  ["selector", "text"]), _t_browser_type,
+          tags=["read", "browser"]))
+_reg(Tool("browser:wait", "Wait a few seconds for the page to settle",
+          _schema({"seconds": {"type": "number"}}), _t_browser_wait,
+          tags=["read", "browser"]))
+_reg(Tool("browser:back", "Go back in browser history",
+          _schema({}), _t_browser_back, tags=["read", "browser"]))

@@ -30,15 +30,16 @@ def create_app() -> FastAPI:
     )
 
     from app.api import (
-        approvals, audit, auth, conversations, departments, employees, memory,
-        meetings, overview, projects, reports, settings as settings_api, tasks, world,
+        admin, approvals, audit, auth, browser as browser_api, conversations,
+        departments, employees, memory, meetings, overview, projects, reports,
+        settings as settings_api, tasks, world,
     )
 
     for router in (
         auth.router, overview.router, departments.router, employees.router,
         projects.router, tasks.router, approvals.router, conversations.router,
         meetings.router, reports.router, memory.router, audit.router,
-        settings_api.router, world.router,
+        settings_api.router, world.router, browser_api.router, admin.router,
     ):
         app.include_router(router)
 

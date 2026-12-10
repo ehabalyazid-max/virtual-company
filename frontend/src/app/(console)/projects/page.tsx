@@ -43,11 +43,11 @@ export default function ProjectsPage() {
   return (
     <div>
       <PageHeader
-        title="Projects"
-        subtitle="Company initiatives with budgets, leads and task rollups"
+        title="المشاريع"
+        subtitle="مبادرات الشركة بميزانياتها وقائديها ومهامها"
         actions={
           (profile?.role === "owner" || profile?.role === "manager") && (
-            <button className="btn-primary" onClick={() => setCreating(true)}>+ New project</button>
+            <button className="btn-primary" onClick={() => setCreating(true)}>+ مشروع جديد</button>
           )
         }
       />
@@ -66,32 +66,32 @@ export default function ProjectsPage() {
             <p className="mt-1.5 line-clamp-2 text-xs text-slate-500">{p.description || "—"}</p>
             <div className="mt-3">
               <div className="mb-1 flex justify-between text-[10px] text-slate-400">
-                <span>Progress</span><span>{p.progress}%</span>
+                <span>التقدم</span><span>{p.progress}%</span>
               </div>
               <Progress value={p.progress} />
             </div>
             <div className="mt-3 flex justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-slate-800">
-              <span>Due: {p.due_date ? new Date(p.due_date).toLocaleDateString() : "—"}</span>
-              <span>{p.budget_tokens.toLocaleString()} tok budget</span>
+              <span>الاستحقاق: {p.due_date ? new Date(p.due_date).toLocaleDateString("ar-SA") : "—"}</span>
+              <span>{p.budget_tokens.toLocaleString()} رمز ميزانية</span>
             </div>
           </Card>
         ))}
       </div>
-      {projects.length === 0 && <EmptyState title="No projects yet." />}
+      {projects.length === 0 && <EmptyState title="لا مشاريع بعد." />}
 
-      <Modal open={creating} onClose={() => setCreating(false)} title="New project">
+      <Modal open={creating} onClose={() => setCreating(false)} title="مشروع جديد">
         <div className="space-y-3">
-          <div><label className="label">Name</label>
+          <div><label className="label">الاسم</label>
             <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-          <div><label className="label">Description</label>
+          <div><label className="label">الوصف</label>
             <textarea className="input" rows={3} value={form.description}
                       onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-          <div><label className="label">Due date</label>
+          <div><label className="label">تاريخ الاستحقاق</label>
             <input className="input" type="date" value={form.due_date}
                    onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
           <div className="flex justify-end gap-2">
-            <button className="btn-ghost" onClick={() => setCreating(false)}>Cancel</button>
-            <button className="btn-primary" onClick={create} disabled={form.name.length < 3}>Create</button>
+            <button className="btn-ghost" onClick={() => setCreating(false)}>إلغاء</button>
+            <button className="btn-primary" onClick={create} disabled={form.name.length < 3}>إنشاء</button>
           </div>
         </div>
       </Modal>
@@ -110,19 +110,19 @@ export default function ProjectsPage() {
               <p className="text-sm text-slate-600 dark:text-slate-300">{sel.description || "—"}</p>
               <div className="mt-3"><Progress value={sel.progress} /></div>
               <div className="mt-4 text-xs font-bold uppercase tracking-wide text-slate-400">
-                Tasks ({sel.tasks.length})
+                المهام ({sel.tasks.length})
               </div>
               <div className="mt-2 space-y-1.5">
                 {sel.tasks.map((t) => (
                   <div key={t.id} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-xs dark:border-slate-800">
                     <span className="font-medium text-slate-700 dark:text-slate-200">{t.code} · {t.title}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-slate-400">{t.priority}</span>
-                      <Badge tone={STATUS_TONE[t.status] ?? "slate"}>{t.status}</Badge>
+                      <span className="text-slate-400">{{ low: "منخفضة", medium: "متوسطة", high: "عالية", critical: "حرجة" }[t.priority] ?? t.priority}</span>
+                      <Badge tone={STATUS_TONE[t.status] ?? "slate"}>{{ Pending: "معلقة", Assigned: "مُسندة", "In Progress": "قيد التنفيذ", "Waiting for Approval": "بانتظار الموافقة", "Under Review": "قيد المراجعة", Completed: "مكتملة", Failed: "فاشلة", Cancelled: "ملغاة" }[t.status] ?? t.status}</Badge>
                     </div>
                   </div>
                 ))}
-                {sel.tasks.length === 0 && <div className="text-xs text-slate-400">No tasks in this project.</div>}
+                {sel.tasks.length === 0 && <div className="text-xs text-slate-400">لا مهام في هذا المشروع.</div>}
               </div>
             </div>
           </div>

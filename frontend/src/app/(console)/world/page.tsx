@@ -15,7 +15,7 @@ const WorldScene = dynamic(() => import("@/three/world").then((m) => m.WorldScen
   ssr: false,
   loading: () => (
     <div className="flex h-full items-center justify-center">
-      <Spinner label="Loading 3D world…" />
+      <Spinner label="جارٍ تحميل العالم ثلاثي الأبعاد…" />
     </div>
   ),
 });
@@ -33,7 +33,7 @@ type WorldData = {
   }>;
 };
 
-const FLOOR_NAMES = ["Ground", "Floor 1", "Floor 2"];
+const FLOOR_NAMES = ["الطابق الأرضي — المقر الرئيسي"];
 
 export default function WorldPage() {
   const [data, setData] = useState<WorldData | null>(null);
@@ -106,14 +106,14 @@ export default function WorldPage() {
   }, []);
 
   if (err) {
-    return <div className="text-sm text-rose-500">3D world failed to load: {err}</div>;
+    return <div className="text-sm text-rose-500">فشل تحميل العالم ثلاثي الأبعاد: {err}</div>;
   }
 
   return (
     <div className="relative h-[calc(100vh-7rem)] overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-slate-800 to-slate-950 dark:border-slate-800">
       {!data && (
         <div className="absolute inset-0 z-10 flex items-center justify-center">
-          <Spinner label="Fetching world state…" />
+          <Spinner label="جارٍ جلب حالة العالم…" />
         </div>
       )}
 
@@ -134,27 +134,20 @@ export default function WorldPage() {
         <div className="pointer-events-auto rounded-xl border border-white/10 bg-slate-950/75 p-3 backdrop-blur">
           <div className="mb-1.5 flex items-center gap-2">
             <span className="text-xs font-black tracking-widest text-white">
-              🏢 3D BUILDING
+              🏢 المبنى ثلاثي الأبعاد
             </span>
             <span className="rounded bg-brand-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
               {FLOOR_NAMES[floor]}
             </span>
           </div>
           <div className="flex gap-1.5">
-            {[0, 1, 2].map((f) => (
-              <button
-                key={f}
-                onClick={() => gotoFloor(f)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  floor === f
-                    ? "bg-brand-500 text-white"
-                    : "bg-white/10 text-slate-300 hover:bg-white/20"
-                }`}
-                title={`Go to ${FLOOR_NAMES[f]}`}
-              >
-                {f === 0 ? "① Ground" : f === 1 ? "② Floor 1" : "③ Floor 2"}
-              </button>
-            ))}
+            <button
+              onClick={() => gotoFloor(0)}
+              className="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-bold text-white"
+              title="الطابق الوحيد"
+            >
+              ① الطابق الأرضي
+            </button>
           </div>
           <div className="mt-2 flex gap-1.5">
             <button
@@ -164,30 +157,30 @@ export default function WorldPage() {
                   ? "bg-amber-500 text-slate-950"
                   : "bg-white/10 text-slate-300 hover:bg-white/20"
               }`}
-              title="Walk with WASD + mouse"
+              title="تجوّل بمفاتيح WASD والفأرة"
             >
-              {walkMode ? "🚶 Walking (ESC to release)" : "🚶 Walk mode (WASD)"}
+              {walkMode ? "🚶 جارٍ التجوّل (Esc للخروج)" : "🚶 وضع التجوّل (WASD)"}
             </button>
             <button
               onClick={() => setSelectedId(null)}
               className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-300 hover:bg-white/20"
             >
-              Clear
+              إلغاء التحديد
             </button>
           </div>
           <div className="mt-2 max-w-[260px] text-[9.5px] leading-relaxed text-slate-400">
             {walkMode
               ? locked
-                ? "Mouse looks around · WASD moves · Shift runs · Click a person to select"
-                : "Click the scene to capture the mouse, then WASD to move"
-              : "Drag to orbit · scroll to zoom · click an employee to select"}
+                ? "الفأرة تنظر حولك · WASD للحركة · Shift للركض · انقر شخصًا لتحديده"
+                : "انقر المشهد لالتقاط المؤشر ثم WASD للحركة"
+              : "اسحب للدوران · عجلة الفأرة للتكبير · انقر موظفًا لتحديده"}
           </div>
         </div>
 
         <div className="pointer-events-auto flex flex-col items-end gap-2">
           <div className="rounded-xl border border-white/10 bg-slate-950/75 p-2.5 backdrop-blur">
             <div className="mb-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-400">
-              Employees on this floor
+              الموظفون في الطابق
             </div>
             <div className="flex max-w-[320px] flex-wrap gap-1">
               {(data?.employees ?? [])
@@ -218,8 +211,8 @@ export default function WorldPage() {
             </div>
           </div>
           <div className="rounded-xl border border-white/10 bg-slate-950/75 px-2.5 py-1.5 text-[9.5px] text-slate-400 backdrop-blur">
-           6 looks available · GLB rig <code className="text-brand-400">/models/Soldier.glb</code>{" "}
-            +5 procedural styles — swap per employee from their panel
+           6 مظاهر · هيكل GLB <code className="text-brand-400">/models/Soldier.glb</code>{" "}
+            +5 أنماط إجرائية — بدّلها لكل موظف من لوحته
           </div>
         </div>
       </div>
@@ -245,10 +238,10 @@ export default function WorldPage() {
           </div>
           <div className="mt-2 flex items-center gap-2">
             <Badge tone={STATUS_TONE[selected.status] ?? "slate"}>
-              {selected.status.replace("_", " ")}
+              {{ available: "متاح", busy: "مشغول", offline: "غير متصل", needs_intervention: "يحتاج تدخلًا" }[selected.status] ?? selected.status}
             </Badge>
             <span className="text-[10px] text-slate-500">
-              Floor {selected.desk_position?.floor} · desk (
+              مكتب {selected.desk_position?.floor === 0 ? "الأرضي" : selected.desk_position?.floor} · (
               {selected.desk_position?.x}, {selected.desk_position?.z})
             </span>
           </div>
@@ -256,7 +249,7 @@ export default function WorldPage() {
           {selected.current_task ? (
             <div className="mt-3 rounded-lg border border-white/10 bg-white/5 p-2.5">
               <div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">
-                Current task
+                المهمة الحالية
               </div>
               <div className="mt-1 text-xs font-semibold text-slate-200">
                 {selected.current_task.code} · {selected.current_task.title}
@@ -269,27 +262,27 @@ export default function WorldPage() {
                   />
                 </div>
                 <Badge tone={STATUS_TONE[selected.current_task.status] ?? "slate"}>
-                  {selected.current_task.status}
+                  {{ Pending: "معلقة", Assigned: "مُسندة", "In Progress": "قيد التنفيذ", "Waiting for Approval": "بانتظار الموافقة", "Under Review": "قيد المراجعة", Completed: "مكتملة", Failed: "فاشلة", Cancelled: "ملغاة" }[selected.current_task.status] ?? selected.current_task.status}
                 </Badge>
               </div>
             </div>
           ) : (
             <div className="mt-3 rounded-lg border border-dashed border-white/10 px-2.5 py-2 text-[10px] text-slate-500">
-              No active task — available for assignment.
+              لا مهمة نشطة — متاح للتكليفات.
             </div>
           )}
 
           <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
-            <Stat label="Done" value={selected.metrics?.tasks_completed ?? 0} />
-            <Stat label="Failed" value={selected.metrics?.tasks_failed ?? 0} />
-            <Stat label="Success" value={`${selected.metrics?.success_rate ?? 100}%`} />
+            <Stat label="منجزة" value={selected.metrics?.tasks_completed ?? 0} />
+            <Stat label="فاشلة" value={selected.metrics?.tasks_failed ?? 0} />
+            <Stat label="نجاح" value={`${selected.metrics?.success_rate ?? 100}%`} />
           </div>
 
           {/* ── appearance swap (3D character) ── */}
           <div className="mt-3">
             <div className="mb-1.5 flex items-center justify-between">
               <div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">
-                3D Appearance
+                المظهر ثلاثي الأبعاد
               </div>
               {swapErr && <div className="text-[9px] text-rose-400">{swapErr}</div>}
             </div>
@@ -314,7 +307,7 @@ export default function WorldPage() {
               })}
             </div>
             <div className="mt-1 text-[9px] text-slate-600">
-              Swaps live in the building · persists to the database (owner/manager)
+              يتغيّر حيًّا في المبنى · يُحفظ في قاعدة البيانات (المالك/المدير)
             </div>
           </div>
 
@@ -323,13 +316,13 @@ export default function WorldPage() {
               href={`/employees`}
               className="btn-ghost flex-1 justify-center px-2 py-1.5 text-[11px]"
             >
-              Full profile
+              الملف الكامل
             </Link>
             <Link
               href={`/conversations`}
               className="btn-primary flex-1 justify-center px-2 py-1.5 text-[11px]"
             >
-              💬 Chat with agent
+              💬 محادثة الوكيل
             </Link>
           </div>
         </div>

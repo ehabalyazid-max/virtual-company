@@ -28,7 +28,7 @@ export default function AuditLogsPage() {
   if (!allowed) {
     return (
       <Card>
-        <EmptyState title="Access denied"
+        <EmptyState title="تم رفض الوصول"
                     hint="Audit logs require manager or owner role (RBAC)." />
       </Card>
     );
@@ -37,10 +37,10 @@ export default function AuditLogsPage() {
   return (
     <div>
       <PageHeader
-        title="Audit Logs"
-        subtitle="Append-only record — immutable by design, even for the owner"
+        title="سجل التدقيق"
+        subtitle="سجل للإضافة فقط — غير قابل للتعديل بطبيعته، حتى للمالك"
         actions={
-          <input className="input w-56" placeholder="Filter by action…"
+          <input className="input w-56" placeholder="تصفية حسب الإجراء…"
                  value={action} onChange={(e) => setAction(e.target.value)} />
         }
       />
@@ -53,8 +53,8 @@ export default function AuditLogsPage() {
         <table className="tbl">
           <thead>
             <tr>
-              <th>#</th><th>Time</th><th>Actor</th><th>Action</th>
-              <th>Entity</th><th></th>
+              <th>#</th><th>الوقت</th><th>الفاعل</th><th>الإجراء</th>
+              <th>السجل</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -93,7 +93,7 @@ export default function AuditLogsPage() {
             ))}
           </tbody>
         </table>
-        {rows?.length === 0 && <EmptyState title="No audit entries." />}
+        {rows?.length === 0 && <EmptyState title="لا قيود تدقيق." />}
         {rows === null && <Spinner />}
       </Card>
 
@@ -102,7 +102,7 @@ export default function AuditLogsPage() {
              onClick={() => setOpen(null)}>
           <div className="card w-full max-w-lg p-0" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
-              <h3 className="text-sm font-bold">Audit #{open.id}</h3>
+              <h3 className="text-sm font-bold">قيد تدقيق #{open.id}</h3>
               <button className="btn-ghost px-2 py-1" onClick={() => setOpen(null)}>✕</button>
             </div>
             <pre className="overflow-x-auto p-5 text-[11px] text-slate-600 dark:text-slate-300">

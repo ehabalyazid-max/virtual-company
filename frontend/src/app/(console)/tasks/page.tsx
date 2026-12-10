@@ -22,6 +22,14 @@ type TaskDetail = Task & {
 const STATUSES = ["Pending", "Assigned", "In Progress", "Waiting for Approval",
                   "Under Review", "Completed", "Failed", "Cancelled"];
 const PRIORITIES = ["low", "medium", "high", "critical"];
+const STATUS_AR: Record<string, string> = {
+  Pending: "معلقة", Assigned: "مُسندة", "In Progress": "قيد التنفيذ",
+  "Waiting for Approval": "بانتظار الموافقة", "Under Review": "قيد المراجعة",
+  Completed: "مكتملة", Failed: "فاشلة", Cancelled: "ملغاة",
+};
+const PRIORITY_AR: Record<string, string> = {
+  low: "منخفضة", medium: "متوسطة", high: "عالية", critical: "حرجة",
+};
 
 function TasksInner() {
   const params = useSearchParams();
@@ -101,23 +109,23 @@ function TasksInner() {
   return (
     <div>
       <PageHeader
-        title="Tasks"
-        subtitle="Lifecycle: Pending → Assigned → In Progress → Approval → Review → Completed"
-        actions={<button className="btn-primary" onClick={() => setCreating(true)}>+ New task</button>}
+        title="المهام"
+        subtitle="دورة الحياة: معلقة → مُسندة → قيد التنفيذ → موافقة → مراجعة → مكتملة"
+        actions={<button className="btn-primary" onClick={() => setCreating(true)}>+ مهمة جديدة</button>}
       />
       <ErrorNote msg={err} />
       <div className="mb-3 flex flex-wrap gap-2">
-        <input className="input w-48" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input w-48" placeholder="بحث…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
+          <option value="">كل الحالات</option>
+          {STATUSES.map((s) => <option key={s}>{STATUS_AR[s] ?? s}</option>)}
         </select>
         <select className="input w-36" value={priority} onChange={(e) => setPriority(e.target.value)}>
-          <option value="">All priorities</option>
-          {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
+          <option value="">كل الأولويات</option>
+          {PRIORITIES.map((p) => <option key={p}>{PRIORITY_AR[p] ?? p}</option>)}
         </select>
         <button className="btn-ghost" onClick={() => { setStatus(""); setPriority(""); setQ(""); }}>
-          Reset
+          إعادة تعيين
         </button>
       </div>
 
@@ -125,8 +133,8 @@ function TasksInner() {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Code</th><th>Title</th><th>Assignee</th><th>Priority</th>
-              <th>Status</th><th>Progress</th><th>Due</th><th>Tokens</th>
+              <th>الرمز</th><th>العنوان</th><th>المسؤول</th><th>الأولوية</th>
+              <th>الحالة</th><th>التقدم</th><th>الاستحقاق</th><th>الرموز</th>
             </tr>
           </thead>
           <tbody>
@@ -135,15 +143,15 @@ function TasksInner() {
                 <td className="font-mono text-xs text-brand-500">{t.code}</td>
                 <td className="font-medium text-slate-800 dark:text-slate-100">
                   {t.title}
-                  {t.requires_approval && <span className="ml-1.5 text-amber-500" title="requires approval">⚖</span>}
+                  {t.requires_approval && <span className="ml-1.5 text-amber-500" title="يتطلب موافقة">⚖</span>}
                 </td>
                 <td className="text-slate-500">{t.assignee?.name ?? "—"}</td>
                 <td>
                   <Badge tone={t.priority === "critical" ? "red" : t.priority === "high" ? "amber" : "slate"}>
-                    {t.priority}
+                    {PRIORITY_AR[t.priority] ?? t.priority}
                   </Badge>
                 </td>
-                <td><Badge tone={STATUS_TONE[t.status] ?? "slate"}>{t.status}</Badge></td>
+                <td><Badge tone={STATUS_TONE[t.status] ?? "slate"}>{STATUS_AR[t.status] ?? t.status}</Badge></td>
                 <td className="w-28"><Progress value={t.progress} /></td>
                 <td className="text-xs text-slate-500">
                   {t.due_date ? new Date(t.due_date).toLocaleDateString() : "—"}
@@ -155,42 +163,42 @@ function TasksInner() {
             ))}
           </tbody>
         </table>
-        {tasks.length === 0 && <EmptyState title="No tasks match the filters." />}
+        {tasks.length === 0 && <EmptyState title="لا مهام مطابقة للفلاتر." />}
       </Card>
 
       {/* create modal */}
-      <Modal open={creating} onClose={() => setCreating(false)} title="New task">
+      <Modal open={creating} onClose={() => setCreating(false)} title="مهمة جديدة">
         <div className="space-y-3">
-          <div><label className="label">Title</label>
+          <div><label className="label">العنوان</label>
             <input className="input" value={form.title}
                    onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-          <div><label className="label">Description</label>
+          <div><label className="label">الوصف</label>
             <textarea className="input" rows={3} value={form.description}
                       onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Priority</label>
+            <div><label className="label">الأولوية</label>
               <select className="input" value={form.priority}
                       onChange={(e) => setForm({ ...form, priority: e.target.value })}>
-                {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
+                {PRIORITIES.map((p) => <option key={p}>{PRIORITY_AR[p] ?? p}</option>)}
               </select></div>
-            <div><label className="label">Due date</label>
+            <div><label className="label">تاريخ الاستحقاق</label>
               <input className="input" type="date" value={form.due_date}
                      onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
           </div>
-          <div><label className="label">Assignee</label>
+          <div><label className="label">المسؤول</label>
             <select className="input" value={form.assignee_employee_id}
                     onChange={(e) => setForm({ ...form, assignee_employee_id: e.target.value })}>
-              <option value="">— unassigned (Pending) —</option>
+              <option value="">— غير مُسندة (معلقة) —</option>
               {emps.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.title}</option>)}
             </select></div>
           <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
             <input type="checkbox" checked={form.requires_approval}
                    onChange={(e) => setForm({ ...form, requires_approval: e.target.checked })} />
-            Requires owner approval before completion
+            يتطلب موافقة المالك قبل الإنجاز
           </label>
           <div className="flex justify-end gap-2">
-            <button className="btn-ghost" onClick={() => setCreating(false)}>Cancel</button>
-            <button className="btn-primary" onClick={create} disabled={form.title.length < 3}>Create</button>
+            <button className="btn-ghost" onClick={() => setCreating(false)}>إلغاء</button>
+            <button className="btn-primary" onClick={create} disabled={form.title.length < 3}>إنشاء</button>
           </div>
         </div>
       </Modal>
@@ -209,9 +217,9 @@ function TasksInner() {
             </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
-              <Badge tone={STATUS_TONE[sel.status] ?? "slate"}>{sel.status}</Badge>
-              <Badge tone={sel.priority === "critical" ? "red" : "slate"}>{sel.priority}</Badge>
-              {sel.requires_approval && <Badge tone="amber">approval required</Badge>}
+              <Badge tone={STATUS_TONE[sel.status] ?? "slate"}>{STATUS_AR[sel.status] ?? sel.status}</Badge>
+              <Badge tone={sel.priority === "critical" ? "red" : "slate"}>{PRIORITY_AR[sel.priority] ?? sel.priority}</Badge>
+              {sel.requires_approval && <Badge tone="amber">يتطلب موافقة</Badge>}
               {sel.assignee && <Badge tone="indigo">👤 {sel.assignee.name}</Badge>}
             </div>
 
@@ -220,13 +228,13 @@ function TasksInner() {
             {/* status actions */}
             <div className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                Update status
+                تحديث الحالة
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {STATUSES.filter((s) => s !== sel.status).map((s) => (
                   <button key={s} className="btn-ghost px-2 py-1 text-[11px]"
                           onClick={() => patch({ status: s })}>
-                    {s}
+                    {STATUS_AR[s] ?? s}
                   </button>
                 ))}
               </div>
@@ -240,34 +248,34 @@ function TasksInner() {
             </div>
 
             <p className="mt-4 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
-              {sel.description || "No description."}
+              {sel.description || "بلا وصف."}
             </p>
 
             {sel.result_summary && (
               <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
-                <b>Verified result:</b> {sel.result_summary}
+                <b>نتيجة مُتحقق منها:</b> {sel.result_summary}
               </div>
             )}
 
             <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
               <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
                 <div className="font-bold text-slate-700 dark:text-slate-200">{sel.tokens_used}/{sel.budget_tokens}</div>
-                <div className="text-slate-400">token budget</div>
+                <div className="text-slate-400">ميزانية الرموز</div>
               </div>
               <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
                 <div className="font-bold text-slate-700 dark:text-slate-200">{sel.attempts}/{sel.max_retries}</div>
-                <div className="text-slate-400">attempts</div>
+                <div className="text-slate-400">محاولات</div>
               </div>
               <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
                 <div className="font-bold text-slate-700 dark:text-slate-200">{sel.depends_on.length}</div>
-                <div className="text-slate-400">dependencies</div>
+                <div className="text-slate-400">تبعيات</div>
               </div>
             </div>
 
             {/* comments */}
             <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
               <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                Comments ({sel.comments.length})
+                تعليقات ({sel.comments.length})
               </div>
               <div className="space-y-2">
                 {sel.comments.map((c) => (
@@ -281,17 +289,17 @@ function TasksInner() {
                 ))}
               </div>
               <div className="mt-2 flex gap-2">
-                <input className="input" placeholder="Add a comment…" value={comment}
+                <input className="input" placeholder="أضف تعليقًا…" value={comment}
                        onChange={(e) => setComment(e.target.value)}
                        onKeyDown={(e) => e.key === "Enter" && addComment()} />
-                <button className="btn-primary" onClick={addComment}>Send</button>
+                <button className="btn-primary" onClick={addComment}>إرسال</button>
               </div>
             </div>
 
             {/* events */}
             <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
               <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                Execution history
+                سجل التنفيذ
               </div>
               <div className="space-y-1.5">
                 {sel.events.map((ev) => (
@@ -307,7 +315,7 @@ function TasksInner() {
                     </div>
                   </div>
                 ))}
-                {sel.events.length === 0 && <div className="text-xs text-slate-400">No events.</div>}
+                {sel.events.length === 0 && <div className="text-xs text-slate-400">لا أحداث.</div>}
               </div>
             </div>
           </div>

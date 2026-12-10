@@ -6,12 +6,12 @@
  * it here to reskin the workforce without touching app logic.
  */
 export const CHAR_VARIANTS = [
-  { id: "soldier", label: "GLB Rig", hint: "Animated Soldier.glb" },
-  { id: "executive", label: "Executive", hint: "Dark suit + tie" },
-  { id: "engineer", label: "Engineer", hint: "Hoodie + headphones" },
-  { id: "casual", label: "Casual", hint: "T-shirt + jeans" },
-  { id: "formal", label: "Formal", hint: "Shirt + tie" },
-  { id: "creative", label: "Creative", hint: "Color-block jacket" },
+  { id: "soldier", label: "رسمي", hint: "هيكل GLB متحرك — Soldier.glb" },
+  { id: "executive", label: "مدير", hint: "بدلة داكنة + ربطة عنق" },
+  { id: "engineer", label: "مهندس", hint: "هودي + سماعات" },
+  { id: "casual", label: "عملي", hint: "تيشيرت + جينز" },
+  { id: "formal", label: "كلاسيكي", hint: "قميص + ربطة عنق" },
+  { id: "creative", label: "إبداعي", hint: "جاكيت بألوان جريئة" },
 ] as const;
 
 export type CharVariantId = (typeof CHAR_VARIANTS)[number]["id"];

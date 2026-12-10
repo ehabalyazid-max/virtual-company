@@ -72,23 +72,13 @@ def _tokenize(text: str) -> list[str]:
 
 def search_knowledge(db: Session, query: str, employee: Employee | None,
                      top_k: int = 5, is_owner: bool = False) -> list[dict[str, Any]]:
-    """Keyword-scoring retrieval with ACL filtering (company/department/restricted).
-    The owner bypasses ACLs (they own the knowledge)."""
+    """Keyword-scoring retrieval — company-wide (owner decision: agents see the
+    whole knowledge base; visibility labels remain on documents for reference)."""
     q_tokens = set(_tokenize(query))
     if not q_tokens:
         return []
     docs = db.execute(select(KnowledgeDocument)).scalars().all()
-    allowed: list[KnowledgeDocument] = []
-    if is_owner:
-        allowed = list(docs)
-    for d in ([] if is_owner else docs):
-        if d.visibility == "company":
-            allowed.append(d)
-        elif d.visibility == "department" and employee and d.department_id == employee.department_id:
-            allowed.append(d)
-        elif d.visibility == "restricted" and employee and employee.id in (d.allowed_employee_ids or []):
-            allowed.append(d)
-        # otherwise: denied (no leak, not even existence)
+    allowed: list[KnowledgeDocument] = list(docs)
     scored = []
     for d in allowed:
         toks = _tokenize(d.title + " " + d.content + " " + " ".join(d.tags or []))

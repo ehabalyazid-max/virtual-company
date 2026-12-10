@@ -90,6 +90,8 @@ class User(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), default=1)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    # optional login username (e.g. "ehabmgalyazid") — login accepts either
+    username: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255))   # PBKDF2-HMAC-SHA256, never plaintext
     role: Mapped[str] = mapped_column(String(16), default="employee")  # owner|manager|employee
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), nullable=True)

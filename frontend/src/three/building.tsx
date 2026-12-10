@@ -1,463 +1,470 @@
 "use client";
 
 /**
- * The 3D company building: 3 floors, glass façade, department rooms with labels,
- * furniture (desks/chairs/meeting tables/plants/rugs), warm interior lighting
- * and an exterior plaza with trees + walkway. Layout mirrors backend data
- * (departments.floor + employee desk_position).
+ * Building — PREMIUM SINGLE-FLOOR HQ (owner decision: one organized floor).
+ *
+ * One ground floor (y = 0) holding every department as glass-walled rooms:
+ * Reception · CEO office · Finance · Engineering · Sales · Service · Design ·
+ * Meeting room · Server room · Lounge. Plaza outside with trees, benches,
+ * cars and a fountain. Employees (world.tsx) stand at their desk slots.
  */
-import { Html } from "@react-three/drei";
+import { useMemo, type ReactNode } from "react";
 import * as THREE from "three";
 
-const W = 40;      // building width  (x: -20..20)
-const D = 24;      // building depth  (z: -12..12)
-const FH = 4;      // floor height
-const SLAB = 0.3;
-
-type Room = {
+export type DeskData = {
+  id: number;
+  name: string;
+  title: string;
+  dept: string;
   floor: number;
-  x: number; z: number; w: number; d: number;
-  label: string;
-  color: string;
-  kind?: "reception" | "meeting" | "office";
+  x: number;
+  z: number;
 };
 
-const ROOMS: Room[] = [
-  // ── Ground floor ──
-  { floor: 0, x: 0, z: 7.5, w: 13, d: 8, label: "Reception", color: "#38bdf8", kind: "reception" },
-  { floor: 0, x: -12, z: -0.5, w: 14, d: 11, label: "Customer Service", color: "#34d399" },
-  { floor: 0, x: 12, z: -0.5, w: 14, d: 11, label: "Sales Department", color: "#fbbf24" },
-  { floor: 0, x: 0, z: -7.5, w: 17, d: 7, label: "Operations Department", color: "#a78bfa" },
-  // ── Floor 1 ──
-  { floor: 1, x: -12, z: -4, w: 14, d: 12, label: "Accounting Department", color: "#f472b6" },
-  { floor: 1, x: 12, z: -4, w: 14, d: 12, label: "Finance Department", color: "#2dd4bf" },
-  { floor: 1, x: -12, z: 5.5, w: 14, d: 9, label: "Marketing Department", color: "#fb923c" },
-  { floor: 1, x: 12, z: 6, w: 14, d: 8, label: "Human Resources", color: "#60a5fa" },
-  // ── Floor 2 (Executive) ──
-  { floor: 2, x: 0, z: -7.5, w: 9, d: 6, label: "CEO Office", color: "#818cf8" },
-  { floor: 2, x: -7.5, z: -6.5, w: 7, d: 5, label: "COO Office", color: "#818cf8" },
-  { floor: 2, x: 7.5, z: -6.5, w: 7, d: 5, label: "CFO Office", color: "#818cf8" },
-  { floor: 2, x: 0, z: -1, w: 12, d: 5, label: "Executive Open Area", color: "#c084fc" },
-  { floor: 2, x: -10.5, z: 6.5, w: 11, d: 8, label: "Meeting Rooms", color: "#f472b6", kind: "meeting" },
-  { floor: 2, x: 10.5, z: 6.5, w: 11, d: 8, label: "Board Room", color: "#facc15", kind: "meeting" },
+/** Single floor — kept as an array for API/UI compatibility. */
+export const FLOORS = [0];
+export const FLOOR_NAMES = ["الطابق الأرضي — المقر الرئيسي"];
+
+const W = 42; // building width  (x)
+const D = 28; // building depth   (z)
+const WALL_H = 4.4;
+
+/** Desk slots per office zone — backend hires pick the first free slot. */
+export const DESK_SLOTS: Array<[number, number]> = [
+  // CEO / back-left office
+  [-13, -8.5], [-13, -5.5], [-10, -8.5], [-10, -5.5],
+  // Engineering / back-center
+  [-5, -9], [-2, -9], [2, -9], [5, -9],
+  // Service / back-right
+  [10, -8.5], [13, -8.5], [10, -5.5], [13, -5.5],
+  // Finance / left
+  [-13, 3.5], [-13, 6.5], [-10, 3.5], [-10, 6.5],
+  // Sales / front-left
+  [-6, 5.5], [-3, 5.5],
+  // Design / right
+  [10, 3.5], [13, 3.5], [10, 6.5], [13, 6.5],
+  // Sales / front-right
+  [3, 5.5], [6, 5.5],
 ];
 
-const FLOOR_META = [
-  { name: "Ground Floor", accent: "#38bdf8" },
-  { name: "Floor 1", accent: "#34d399" },
-  { name: "Floor 2 · Executive", accent: "#818cf8" },
-];
-
-// ── furniture primitives ───────────────────────────────────────────────────
-
-/** Employee workstation: desk + monitor + chair. Exported for world.tsx. */
-export function Desk({ position, rotation = 0 }: {
-  position: [number, number, number]; rotation?: number;
-}) {
-  return (
-    <group position={position} rotation={[0, rotation, 0]}>
-      {/* desk top + legs */}
-      <mesh position={[0, 0.74, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.7, 0.07, 0.85]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.55} />
-      </mesh>
-      {[-0.78, 0.78].map((x) => (
-        <mesh key={x} position={[x, 0.37, 0]} castShadow>
-          <boxGeometry args={[0.07, 0.74, 0.75]} />
-          <meshStandardMaterial color="#64748b" metalness={0.6} roughness={0.4} />
-        </mesh>
-      ))}
-      {/* monitor */}
-      <mesh position={[0, 0.98, -0.28]} castShadow>
-        <boxGeometry args={[0.08, 0.34, 0.5]} />
-        <meshStandardMaterial color="#0f172a" />
-      </mesh>
-      <mesh position={[0.045, 0.98, -0.28]}>
-        <planeGeometry args={[0.44, 0.28]} />
-        <meshStandardMaterial
-          color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={0.9}
-          toneMapped={false}
-        />
-      </mesh>
-      <mesh position={[0, 0.8, -0.28]}>
-        <boxGeometry args={[0.05, 0.1, 0.05]} />
-        <meshStandardMaterial color="#334155" />
-      </mesh>
-      {/* keyboard */}
-      <mesh position={[0, 0.79, 0.1]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.5, 0.18]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.9} />
-      </mesh>
-      {/* chair (behind desk) */}
-      <group position={[0, 0, 0.85]}>
-        <mesh position={[0, 0.45, 0]} castShadow>
-          <boxGeometry args={[0.5, 0.08, 0.5]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 0.75, 0.24]} castShadow>
-          <boxGeometry args={[0.5, 0.55, 0.07]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 0.22, 0]}>
-          <cylinderGeometry args={[0.05, 0.05, 0.45, 10]} />
-          <meshStandardMaterial color="#475569" metalness={0.7} />
-        </mesh>
-      </group>
-    </group>
-  );
+// ── materials ───────────────────────────────────────────────────────────────
+function useMats() {
+  return useMemo(() => {
+    const wall = new THREE.MeshStandardMaterial({ color: "#f1efe8", roughness: 0.9 });
+    const wallOut = new THREE.MeshStandardMaterial({ color: "#e7e4da", roughness: 0.85 });
+    const glass = new THREE.MeshStandardMaterial({
+      color: "#bfe6f7", transparent: true, opacity: 0.18,
+      roughness: 0.06, metalness: 0.1, side: THREE.DoubleSide,
+    });
+    const frame = new THREE.MeshStandardMaterial({ color: "#334155", roughness: 0.5, metalness: 0.7 });
+    const marble = new THREE.MeshStandardMaterial({ color: "#eceae4", roughness: 0.25, metalness: 0.08 });
+    const rug = new THREE.MeshStandardMaterial({ color: "#3d4f66", roughness: 1 });
+    const wood = new THREE.MeshStandardMaterial({ color: "#8a6f4e", roughness: 0.7 });
+    const dark = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.6, metalness: 0.5 });
+    const accent = new THREE.MeshStandardMaterial({
+      color: "#0ea5e9", roughness: 0.3, metalness: 0.4,
+      emissive: "#0ea5e9", emissiveIntensity: 0.35,
+    });
+    const leaf = new THREE.MeshStandardMaterial({ color: "#2f9e63", roughness: 0.9 });
+    const trunk = new THREE.MeshStandardMaterial({ color: "#6b4f2a", roughness: 1 });
+    const grass = new THREE.MeshStandardMaterial({ color: "#274132", roughness: 1 });
+    const plaza = new THREE.MeshStandardMaterial({ color: "#9aa2ad", roughness: 0.95 });
+    const water = new THREE.MeshStandardMaterial({
+      color: "#38bdf8", roughness: 0.1, metalness: 0.3,
+      transparent: true, opacity: 0.85,
+    });
+    const carBody = new THREE.MeshStandardMaterial({ color: "#7c3aed", roughness: 0.3, metalness: 0.6 });
+    return { wall, wallOut, glass, frame, marble, rug, wood, dark, accent,
+             leaf, trunk, grass, plaza, water, carBody };
+  }, []);
 }
+type Mats = ReturnType<typeof useMats>;
 
-function Plant({ position }: { position: [number, number, number] }) {
+function Box({ args, material, position, rotation, castShadow = true, receiveShadow = true }:
+  { args: [number, number, number]; material: THREE.Material; position: [number, number, number];
+    rotation?: [number, number, number]; castShadow?: boolean; receiveShadow?: boolean }) {
   return (
-    <group position={position}>
-      <mesh position={[0, 0.22, 0]} castShadow>
-        <cylinderGeometry args={[0.22, 0.17, 0.44, 12]} />
-        <meshStandardMaterial color="#9a3412" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.75, 0]} castShadow>
-        <sphereGeometry args={[0.34, 12, 10]} />
-        <meshStandardMaterial color="#16a34a" roughness={0.95} />
-      </mesh>
-      <mesh position={[0.18, 1.0, 0.1]} castShadow>
-        <sphereGeometry args={[0.2, 10, 8]} />
-        <meshStandardMaterial color="#22c55e" roughness={0.95} />
-      </mesh>
-    </group>
-  );
-}
-
-function MeetingTable({ x, z, w, d }: { x: number; z: number; w: number; d: number }) {
-  const chairs: [number, number, number, number][] = [];
-  const n = Math.max(3, Math.round(w / 1.4));
-  for (let i = 0; i < n; i++) {
-    const cx = -w / 2 + (i + 0.5) * (w / n);
-    chairs.push([cx, 0, -d / 2 - 0.55, 0]);
-    chairs.push([cx, 0, d / 2 + 0.55, Math.PI]);
-  }
-  return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.74, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, 0.09, d]} />
-        <meshStandardMaterial color="#78350f" roughness={0.5} />
-      </mesh>
-      {[-w / 2 + 0.3, w / 2 - 0.3].map((px) => (
-        <mesh key={px} position={[px, 0.37, 0]} castShadow>
-          <boxGeometry args={[0.14, 0.74, d - 0.3]} />
-          <meshStandardMaterial color="#451a03" />
-        </mesh>
-      ))}
-      {chairs.map(([cx, , cz, rot], i) => (
-        <group key={i} position={[cx, 0, cz]} rotation={[0, rot, 0]}>
-          <mesh position={[0, 0.45, 0]} castShadow>
-            <boxGeometry args={[0.46, 0.08, 0.46]} />
-            <meshStandardMaterial color="#334155" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 0.76, 0.2]} castShadow>
-            <boxGeometry args={[0.46, 0.55, 0.07]} />
-            <meshStandardMaterial color="#334155" roughness={0.9} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  );
-}
-
-function ReceptionDesk({ x, z }: { x: number; z: number }) {
-  return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
-        <boxGeometry args={[3.4, 1.1, 0.9]} />
-        <meshStandardMaterial color="#0ea5e9" roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 1.13, 0]} castShadow>
-        <boxGeometry args={[3.6, 0.07, 1.1]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.4} />
-      </mesh>
-      {/* monitor behind counter */}
-      <mesh position={[0.7, 1.4, -0.3]} rotation={[0, Math.PI, 0]} castShadow>
-        <boxGeometry args={[0.55, 0.36, 0.06]} />
-        <meshStandardMaterial color="#0f172a" emissive="#1e3a8a" emissiveIntensity={0.4} />
-      </mesh>
-    </group>
-  );
-}
-
-function CeilingLight({ y }: { y: number }) {
-  return (
-    <mesh position={[0, y - 0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[2.4, 1.1]} />
-      <meshStandardMaterial
-        color="#fff7d6" emissive="#fde68a" emissiveIntensity={1.4}
-        toneMapped={false} side={THREE.DoubleSide}
-      />
+    <mesh position={position} rotation={rotation} material={material}
+          castShadow={castShadow} receiveShadow={receiveShadow}>
+      <boxGeometry args={args} />
     </mesh>
   );
 }
 
-function Room({ room, baseY }: { room: Room; baseY: number }) {
-  const wallH = 2.6;
-  const t = 0.12; // wall thickness
-  const halfW = room.w / 2;
-  const halfD = room.d / 2;
-  const isMeeting = room.kind === "meeting";
-  return (
-    <group position={[room.x, baseY, room.z]}>
-      {/* floor tint + rug */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <planeGeometry args={[room.w, room.d]} />
-        <meshStandardMaterial color={room.color} transparent opacity={0.14} />
-      </mesh>
-      {!isMeeting && room.w > 8 && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
-          <planeGeometry args={[room.w * 0.55, room.d * 0.5]} />
-          <meshStandardMaterial color={room.color} transparent opacity={0.32} roughness={0.95} />
-        </mesh>
-      )}
-      {/* 4 partition walls (low, open-top) */}
-      {[
-        [0, -halfD, room.w, t],
-        [0, halfD, room.w, t],
-        [-halfW, 0, t, room.d],
-        [halfW, 0, t, room.d],
-      ].map(([x, z, ww, dd], i) => (
-        <mesh key={i} position={[x as number, wallH / 2, z as number]} castShadow={false}>
-          <boxGeometry args={[ww as number, wallH, dd as number]} />
-          <meshStandardMaterial
-            color="#f1f5f9"
-            transparent
-            opacity={0.42}
-            roughness={0.4}
-            metalness={0.05}
-          />
-        </mesh>
-      ))}
-
-      {/* room-type furniture */}
-      {isMeeting && <MeetingTable x={0} z={0} w={Math.min(room.w - 3, 5)} d={1.6} />}
-      {room.kind === "reception" && <ReceptionDesk x={0} z={-1.4} />}
-      {/* plants in two corners */}
-      <Plant position={[-halfW + 0.7, 0, -halfD + 0.7]} />
-      <Plant position={[halfW - 0.7, 0, halfD - 0.7]} />
-      {/* ceiling light */}
-      <CeilingLight y={FH - SLAB} />
-
-      {/* label */}
-      <Html position={[0, wallH + 0.55, 0]} center distanceFactor={13}
-            style={{ pointerEvents: "none", userSelect: "none" }}>
-        <div
-          style={{
-            background: "rgba(15,23,42,0.82)",
-            color: room.color,
-            padding: "3px 10px",
-            borderRadius: 999,
-            fontSize: 13,
-            fontWeight: 700,
-            letterSpacing: 0.4,
-            whiteSpace: "nowrap",
-            border: `1px solid ${room.color}55`,
-          }}
-        >
-          {room.label}
-        </div>
-      </Html>
-    </group>
-  );
-}
-
-function Floor({ index }: { index: number }) {
-  const baseY = index * FH;
-  const meta = FLOOR_META[index];
-  return (
-    <group>
-      {/* structural slab */}
-      <mesh position={[0, baseY - SLAB / 2, 0]} receiveShadow>
-        <boxGeometry args={[W, SLAB, D]} />
-        <meshStandardMaterial color={index === 0 ? "#1e293b" : "#cbd5e1"} roughness={0.85} />
-      </mesh>
-      {/* ceiling (underside of next floor / roof) */}
-      <mesh position={[0, baseY + FH - SLAB / 2, 0]}>
-        <boxGeometry args={[W, SLAB, D]} />
-        <meshStandardMaterial color="#e2e8f0" />
-      </mesh>
-
-      {/* glass façade — front has entrance gap on ground floor */}
-      {[
-        // back wall
-        { pos: [0, baseY + FH / 2, -D / 2] as [number, number, number], size: [W, FH, 0.12] as [number, number, number] },
-        // left / right
-        { pos: [-W / 2, baseY + FH / 2, 0] as [number, number, number], size: [0.12, FH, D] as [number, number, number] },
-        { pos: [W / 2, baseY + FH / 2, 0] as [number, number, number], size: [0.12, FH, D] as [number, number, number] },
-        // front (split for entrance on ground)
-        ...(index === 0
-          ? [
-              { pos: [-W / 4 - 2, baseY + FH / 2, D / 2] as [number, number, number], size: [W / 2 - 4, FH, 0.12] as [number, number, number] },
-              { pos: [W / 4 + 2, baseY + FH / 2, D / 2] as [number, number, number], size: [W / 2 - 4, FH, 0.12] as [number, number, number] },
-              { pos: [0, baseY + FH - 0.5, D / 2] as [number, number, number], size: [4, 1, 0.12] as [number, number, number] },
-            ]
-          : [
-              { pos: [0, baseY + FH / 2, D / 2] as [number, number, number], size: [W, FH, 0.12] as [number, number, number] },
-            ]),
-      ].map((g, i) => (
-        <mesh key={i} position={g.pos}>
-          <boxGeometry args={g.size} />
-          <meshStandardMaterial
-            color="#7dd3fc"
-            transparent
-            opacity={0.16}
-            roughness={0.05}
-            metalness={0.7}
-          />
-        </mesh>
-      ))}
-
-      {/* entrance sliding doors (ground) */}
-      {index === 0 && (
-        <>
-          {[-1.05, 1.05].map((x) => (
-            <mesh key={x} position={[x, 1.25, D / 2]}>
-              <boxGeometry args={[1.95, 2.5, 0.08]} />
-              <meshStandardMaterial
-                color="#bae6fd" transparent opacity={0.4} metalness={0.8} roughness={0.05}
-              />
-            </mesh>
-          ))}
-        </>
-      )}
-
-      {/* mullions for depth */}
-      {Array.from({ length: 9 }).map((_, i) => (
-        <mesh key={`m${i}`} position={[-W / 2 + (i * W) / 8, baseY + FH / 2, D / 2]}>
-          <boxGeometry args={[0.08, FH, 0.16]} />
-          <meshStandardMaterial color="#475569" />
-        </mesh>
-      ))}
-
-      {/* floor plate marking */}
-      <Html position={[-W / 2 + 3.2, baseY + 0.15, D / 2 - 1.2]} center distanceFactor={16}
-            style={{ pointerEvents: "none" }}>
-        <div style={{
-          color: meta.accent, fontWeight: 800, fontSize: 15, letterSpacing: 2,
-          textShadow: "0 1px 6px rgba(0,0,0,.6)", whiteSpace: "nowrap",
-        }}>
-          ▲ {meta.name}
-        </div>
-      </Html>
-
-      {ROOMS.filter((r) => r.floor === index).map((r) => (
-        <Room key={r.label} room={r} baseY={baseY} />
-      ))}
-    </group>
-  );
-}
-
-/** Outdoor tree (used around the plaza). */
-function Tree({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
-  return (
-    <group position={position} scale={scale}>
-      <mesh position={[0, 0.9, 0]} castShadow>
-        <cylinderGeometry args={[0.18, 0.26, 1.8, 8]} />
-        <meshStandardMaterial color="#78350f" roughness={0.95} />
-      </mesh>
-      <mesh position={[0, 2.3, 0]} castShadow>
-        <sphereGeometry args={[1.1, 10, 8]} />
-        <meshStandardMaterial color="#15803d" roughness={0.95} />
-      </mesh>
-      <mesh position={[0.7, 1.9, 0.3]} castShadow>
-        <sphereGeometry args={[0.7, 9, 7]} />
-        <meshStandardMaterial color="#16a34a" roughness={0.95} />
-      </mesh>
-    </group>
-  );
-}
-
-function LampPost({ position }: { position: [number, number, number] }) {
+// ── furniture pieces ────────────────────────────────────────────────────────
+function Plant({ m, position }: { m: Mats; position: [number, number, number] }) {
   return (
     <group position={position}>
-      <mesh position={[0, 1.6, 0]} castShadow>
-        <cylinderGeometry args={[0.07, 0.1, 3.2, 8]} />
-        <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.4} />
+      <mesh material={m.wood} castShadow position={[0, 0.22, 0]}>
+        <cylinderGeometry args={[0.26, 0.2, 0.44, 10]} />
       </mesh>
-      <mesh position={[0, 3.3, 0]}>
-        <sphereGeometry args={[0.22, 10, 8]} />
-        <meshStandardMaterial
-          color="#fde68a" emissive="#fbbf24" emissiveIntensity={1.6} toneMapped={false}
-        />
+      <mesh material={m.leaf} castShadow position={[0, 0.85, 0]}>
+        <sphereGeometry args={[0.42, 14, 12]} />
+      </mesh>
+      <mesh material={m.leaf} castShadow position={[0.2, 1.1, 0.1]}>
+        <sphereGeometry args={[0.26, 12, 10]} />
       </mesh>
     </group>
   );
 }
 
-export function Building() {
+function Sofa({ m, position, rotation = 0 }: { m: Mats; position: [number, number, number]; rotation?: number }) {
+  return (
+    <group position={position} rotation={[0, rotation, 0]}>
+      <Box args={[2.2, 0.5, 0.95]} material={m.rug} position={[0, 0.3, 0]} />
+      <Box args={[2.2, 0.62, 0.22]} material={m.rug} position={[0, 0.62, -0.4]} />
+      <Box args={[0.22, 0.6, 0.95]} material={m.rug} position={[-1.05, 0.5, 0]} />
+      <Box args={[0.22, 0.6, 0.95]} material={m.rug} position={[1.05, 0.5, 0]} />
+    </group>
+  );
+}
+
+function MeetingTable({ m, position }: { m: Mats; position: [number, number, number] }) {
+  const chairs: ReactNode[] = [];
+  for (let i = 0; i < 3; i++) {
+    chairs.push(
+      <group key={`c1${i}`} position={[-1.7 + i * 1.7, 0, -1.4]}>
+        <Box args={[0.5, 0.08, 0.5]} material={m.dark} position={[0, 0.48, 0]} />
+        <Box args={[0.5, 0.5, 0.08]} material={m.dark} position={[0, 0.75, -0.24]} />
+      </group>,
+      <group key={`c2${i}`} position={[-1.7 + i * 1.7, 0, 1.4]}>
+        <Box args={[0.5, 0.08, 0.5]} material={m.dark} position={[0, 0.48, 0]} />
+        <Box args={[0.5, 0.5, 0.08]} material={m.dark} position={[0, 0.75, 0.24]} />,
+      </group>,
+    );
+  }
+  return (
+    <group position={position}>
+      <Box args={[5.6, 0.14, 2.1]} material={m.wood} position={[0, 0.78, 0]} />
+      <Box args={[0.3, 0.72, 0.3]} material={m.dark} position={[-2.4, 0.36, 0]} />
+      <Box args={[0.3, 0.72, 0.3]} material={m.dark} position={[2.4, 0.36, 0]} />
+      {chairs}
+    </group>
+  );
+}
+
+function ServerRack({ m, position }: { m: Mats; position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <Box args={[1.1, 2.2, 0.7]} material={m.dark} position={[0, 1.1, 0]} />
+      <Box args={[0.9, 0.1, 0.05]} material={m.accent} position={[0, 1.8, 0.38]} />
+      <Box args={[0.9, 0.1, 0.05]} material={m.accent} position={[0, 1.5, 0.38]} />
+      <Box args={[0.9, 0.1, 0.05]} material={m.accent} position={[0, 1.2, 0.38]} />
+      <Box args={[0.9, 0.1, 0.05]} material={m.accent} position={[0, 0.9, 0.38]} />
+    </group>
+  );
+}
+
+function ReceptionDesk({ m, position }: { m: Mats; position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <Box args={[3.4, 1.05, 0.8]} material={m.wood} position={[0, 0.52, 0]} />
+      <Box args={[3.5, 0.1, 0.95]} material={m.marble} position={[0, 1.1, 0]} />
+      <Box args={[1.6, 0.5, 0.06]} material={m.accent} position={[0, 0.6, 0.43]} />
+      {/* stool behind */}
+      <mesh material={m.dark} castShadow position={[0, 0.3, -0.9]}>
+        <cylinderGeometry args={[0.26, 0.26, 0.6, 10]} />
+      </mesh>
+    </group>
+  );
+}
+
+function ExecutiveSuite({ m, position }: { m: Mats; position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      {/* big CEO desk */}
+      <Box args={[3.2, 0.14, 1.4]} material={m.wood} position={[0, 0.8, 0]} />
+      <Box args={[3.0, 0.72, 0.16]} material={m.wood} position={[0, 0.4, -0.6]} />
+      <Box args={[0.16, 0.72, 1.3]} material={m.wood} position={[-1.5, 0.4, 0]} />
+      <Box args={[0.16, 0.72, 1.3]} material={m.wood} position={[1.5, 0.4, 0]} />
+      {/* monitor */}
+      <Box args={[1.1, 0.62, 0.07]} material={m.dark} position={[0, 1.24, -0.3]} />
+      <Box args={[1.0, 0.5, 0.02]} material={m.accent} position={[0, 1.24, -0.25]} />
+      {/* executive chair */}
+      <mesh material={m.dark} castShadow position={[0, 0.32, -1.3]}>
+        <cylinderGeometry args={[0.3, 0.3, 0.64, 12]} />
+      </mesh>
+      <Box args={[0.7, 0.9, 0.14]} material={m.dark} position={[0, 0.95, -1.6]} />
+      {/* flag */}
+      <mesh material={m.frame} castShadow position={[2.6, 1.1, -0.6]}>
+        <cylinderGeometry args={[0.04, 0.04, 2.2, 8]} />
+      </mesh>
+      <Box args={[0.9, 0.55, 0.03]} material={m.accent} position={[2.6, 1.85, -0.3]} />
+    </group>
+  );
+}
+
+function Car({ m, position, rotation = 0, color }: { m: Mats; position: [number, number, number];
+  rotation?: number; color?: THREE.Material }) {
+  const body = color ?? m.carBody;
+  return (
+    <group position={position} rotation={[0, rotation, 0]}>
+      <Box args={[2.4, 0.55, 1.15]} material={body} position={[0, 0.5, 0]} />
+      <Box args={[1.3, 0.5, 1.05]} material={m.glass} position={[-0.1, 0.98, 0]} />
+      {[[-0.8, 0.55], [0.8, 0.55], [-0.8, -0.55], [0.8, -0.55]].map(([x, z], i) => (
+        <mesh key={i} material={m.dark} castShadow position={[x, 0.26, z]}
+              rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.26, 0.26, 0.18, 12]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Tree({ m, position, scale = 1 }: { m: Mats; position: [number, number, number]; scale?: number }) {
+  return (
+    <group position={position} scale={scale}>
+      <mesh material={m.trunk} castShadow position={[0, 0.9, 0]}>
+        <cylinderGeometry args={[0.16, 0.24, 1.8, 8]} />
+      </mesh>
+      <mesh material={m.leaf} castShadow position={[0, 2.4, 0]}>
+        <sphereGeometry args={[1.0, 14, 12]} />
+      </mesh>
+      <mesh material={m.leaf} castShadow position={[0.5, 2.0, 0.3]}>
+        <sphereGeometry args={[0.6, 12, 10]} />
+      </mesh>
+    </group>
+  );
+}
+
+function Bench({ m, position, rotation = 0 }: { m: Mats; position: [number, number, number]; rotation?: number }) {
+  return (
+    <group position={position} rotation={[0, rotation, 0]}>
+      <Box args={[1.8, 0.1, 0.5]} material={m.wood} position={[0, 0.45, 0]} />
+      <Box args={[1.8, 0.4, 0.08]} material={m.wood} position={[0, 0.7, -0.24]} />
+      <Box args={[0.1, 0.45, 0.5]} material={m.frame} position={[-0.8, 0.22, 0]} />
+      <Box args={[0.1, 0.45, 0.5]} material={m.frame} position={[0.8, 0.22, 0]} />
+    </group>
+  );
+}
+
+function Fountain({ m, position }: { m: Mats; position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh material={m.plaza} castShadow receiveShadow position={[0, 0.3, 0]}>
+        <cylinderGeometry args={[2.2, 2.4, 0.6, 24]} />
+      </mesh>
+      <mesh material={m.water} position={[0, 0.62, 0]}>
+        <cylinderGeometry args={[1.95, 1.95, 0.1, 24]} />
+      </mesh>
+      <mesh material={m.marble} castShadow position={[0, 1.0, 0]}>
+        <cylinderGeometry args={[0.25, 0.35, 1.0, 12]} />
+      </mesh>
+      <mesh material={m.water} position={[0, 1.7, 0]}>
+        <sphereGeometry args={[0.3, 12, 10]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Glass partition wall with a door gap (two segments). */
+function Partition({ m, from, to, gapAt = 0.5, gapW = 1.6, h = 3.2 }: {
+  m: Mats; from: [number, number]; to: [number, number];
+  gapAt?: number; gapW?: number; h?: number;
+}) {
+  const [x1, z1] = from;
+  const [x2, z2] = to;
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  const angle = Math.atan2(dx, dz); // rotation about Y for a Z-aligned box
+  const ux = dx / len;
+  const uz = dz / len;
+  const cx = (x1 + x2) / 2;
+  const cz = (z1 + z2) / 2;
+  // gap centre in world space
+  const gx = x1 + ux * len * gapAt;
+  const gz = z1 + uz * len * gapAt;
+  const seg1 = len * gapAt - gapW / 2;
+  const seg2 = len - len * gapAt - gapW / 2;
+  const seg = (dist: number, mid: number, key: string) => {
+    if (dist <= 0.05) return null;
+    const mx = x1 + ux * mid;
+    const mz = z1 + uz * mid;
+    return (
+      <group key={key} position={[mx, h / 2, mz]} rotation={[0, angle, 0]}>
+        <Box args={[0.1, h, dist]} material={m.glass} position={[0, 0, 0]}
+             castShadow={false} />
+        <Box args={[0.16, 0.12, dist]} material={m.frame} position={[0, h / 2, 0]} castShadow={false} />
+        <Box args={[0.16, 0.12, dist]} material={m.frame} position={[0, -h / 2, 0]} castShadow={false} />
+      </group>
+    );
+  };
+  void cx;
+  void cz;
+  return (
+    <>
+      {seg(seg1, seg1 / 2, "a")}
+      {seg(seg2, len * gapAt + gapW / 2 + seg2 / 2, "b")}
+    </>
+  );
+}
+
+// ── building ────────────────────────────────────────────────────────────────
+export function Building({ floorHeight = WALL_H }: { floorHeight?: number }) {
+  const m = useMats();
+  const H = floorHeight;
+
+  // perimeter walls with a south entrance gap (entrance centered at x=0, z=+D/2)
+  const walls: Array<{ pos: [number, number, number]; args: [number, number, number] }> = [
+    // north (back) solid
+    { pos: [0, H / 2, -D / 2], args: [W, H, 0.3] },
+    // west / east solid lower parts… full glass sides:
+    { pos: [-W / 2, H / 2, -D / 4 - 1], args: [0.3, H, D / 2 - 2] },
+    { pos: [-W / 2, H / 2, D / 4 + 1], args: [0.3, H, D / 2 - 2] },
+    { pos: [W / 2, H / 2, -D / 4 - 1], args: [0.3, H, D / 2 - 2] },
+    { pos: [W / 2, H / 2, D / 4 + 1], args: [0.3, H, D / 2 - 2] },
+    // south (front) — two segments leaving a 4m entrance
+    { pos: [-W / 4 - 1, H / 2, D / 2], args: [W / 2 - 2, H, 0.3] },
+    { pos: [W / 4 + 1, H / 2, D / 2], args: [W / 2 - 2, H, 0.3] },
+    // entrance header
+    { pos: [0, H - 0.35, D / 2], args: [4.4, 0.7, 0.34] },
+  ];
+
   return (
     <group>
-      {[0, 1, 2].map((i) => (
-        <Floor key={i} index={i} />
+      {/* ground + plaza */}
+      <mesh material={m.grass} receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]}>
+        <planeGeometry args={[170, 170]} />
+      </mesh>
+      <mesh material={m.plaza} receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 24]}>
+        <planeGeometry args={[W + 6, 22]} />
+      </mesh>
+      {/* driveway to entrance */}
+      <mesh material={m.plaza} receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 44]}>
+        <planeGeometry args={[8, 40]} />
+      </mesh>
+
+      {/* building floor slab (marble) + base trim */}
+      <Box args={[W, 0.28, D]} material={m.marble} position={[0, 0.14, 0]} />
+      <Box args={[W + 0.5, 0.5, D + 0.5]} material={m.wallOut} position={[0, 0.1, 0]} />
+      {/* subtle area rugs defining zones */}
+      <Box args={[9, 0.03, 8]} material={m.rug} position={[-11, 0.3, -6.5]} castShadow={false} />
+      <Box args={[9, 0.03, 8]} material={m.rug} position={[11, 0.3, -6.5]} castShadow={false} />
+      <Box args={[7.5, 0.03, 6]} material={m.rug} position={[-11, 0.3, 5]} castShadow={false} />
+      <Box args={[7.5, 0.03, 6]} material={m.rug} position={[11, 0.3, 5]} castShadow={false} />
+
+      {/* outer walls (glass-heavy) */}
+      {walls.map((w, i) => (
+        <Box key={i} args={w.args} material={i === 0 || i >= 5 ? m.wall : m.glass}
+             position={w.pos} />
+      ))}
+      {/* entrance glass doors */}
+      <Box args={[1.9, 3.4, 0.12]} material={m.glass} position={[-1.05, 1.9, D / 2]} castShadow={false} />
+      <Box args={[1.9, 3.4, 0.12]} material={m.glass} position={[1.05, 1.9, D / 2]} castShadow={false} />
+      {/* door frames */}
+      <Box args={[0.14, 3.6, 0.2]} material={m.frame} position={[-2.05, 1.9, D / 2]} />
+      <Box args={[0.14, 3.6, 0.2]} material={m.frame} position={[0, 1.9, D / 2]} />
+      <Box args={[0.14, 3.6, 0.2]} material={m.frame} position={[2.05, 1.9, D / 2]} />
+
+      {/* roof frame (open top — full view of the floor plan) */}
+      <Box args={[W + 0.6, 0.35, 0.5]} material={m.frame} position={[0, H + 0.1, -D / 2]} />
+      <Box args={[W + 0.6, 0.35, 0.5]} material={m.frame} position={[0, H + 0.1, D / 2]} />
+      <Box args={[0.5, 0.35, D + 0.6]} material={m.frame} position={[-W / 2, H + 0.1, 0]} />
+      <Box args={[0.5, 0.35, D + 0.6]} material={m.frame} position={[W / 2, H + 0.1, 0]} />
+      {/* accent band above entrance */}
+      <Box args={[7, 0.5, 0.25]} material={m.accent} position={[0, H - 0.1, D / 2 + 0.18]} />
+
+      {/* ── interior glass partitions (rooms with door gaps) ── */}
+      {/* CEO office : back-left */}
+      <Partition m={m} from={[-7, -D / 2 + 0.3]} to={[-7, -2]} gapAt={0.72} />
+      <Partition m={m} from={[-W / 2 + 0.3, -2]} to={[-7, -2]} gapAt={0.35} />
+      {/* Service : back-right */}
+      <Partition m={m} from={[7, -D / 2 + 0.3]} to={[7, -2]} gapAt={0.72} />
+      <Partition m={m} from={[7, -2]} to={[W / 2 - 0.3, -2]} gapAt={0.65} />
+      {/* Finance : left-middle */}
+      <Partition m={m} from={[-W / 2 + 0.3, 1]} to={[-7, 1]} gapAt={0.6} />
+      <Partition m={m} from={[-7, 1]} to={[-7, D / 2 - 0.3]} gapAt={0.3} />
+      {/* Design : right-middle */}
+      <Partition m={m} from={[7, 1]} to={[W / 2 - 0.3, 1]} gapAt={0.4} />
+      <Partition m={m} from={[7, 1]} to={[7, D / 2 - 0.3]} gapAt={0.7} />
+      {/* meeting room : center-left block */}
+      <Partition m={m} from={[-6.5, -1.5]} to={[-6.5, 6.5]} gapAt={0.5} />
+      <Partition m={m} from={[-6.5, -1.5]} to={[-0.5, -1.5]} gapAt={0.5} />
+      <Partition m={m} from={[-6.5, 6.5]} to={[-0.5, 6.5]} gapAt={0.5} />
+      {/* server room : back-center-left corner */}
+      <Partition m={m} from={[-14.5, -D / 2 + 0.3]} to={[-14.5, -9.5]} gapAt={0.7} />
+      <Partition m={m} from={[-14.5, -9.5]} to={[-7, -9.5]} gapAt={0.5} />
+
+      {/* ── room furniture ── */}
+      <ReceptionDesk m={m} position={[0, 0.3, 9]} />
+      <ExecutiveSuite m={m} position={[-13.5, 0.3, -7]} />
+      <MeetingTable m={m} position={[-3.5, 0.3, 2.5]} />
+      <ServerRack m={m} position={[-16.5, 0.3, -12]} />
+      <ServerRack m={m} position={[-15.2, 0.3, -12]} />
+      <Sofa m={m} position={[16.5, 0.3, 6]} rotation={-Math.PI / 2} />
+      <Sofa m={m} position={[16.5, 0.3, 2.5]} rotation={-Math.PI / 2} />
+      <Box args={[1.2, 0.4, 0.8]} material={m.wood} position={[14.8, 0.5, 4.2]} /> {/* coffee table */}
+      {/* bookshelf in CEO office */}
+      <Box args={[2.4, 2.2, 0.5]} material={m.wood} position={[-17.5, 1.4, -7]} />
+      <Box args={[2.2, 0.1, 0.55]} material={m.accent} position={[-17.5, 1.9, -7]} />
+
+      {/* plants scattered */}
+      {[[-19, -11], [-19, 10], [19, -11], [19, 10], [-5.5, 10.5], [5.5, 10.5],
+        [-7.5, -1.2], [7.5, 0.2], [-14, 0.5], [13.5, 8.5], [0, -12]].map(([x, z], i) => (
+        <Plant key={i} m={m} position={[x, 0.3, z]} />
       ))}
 
-      {/* entrance canopy + sign */}
-      <mesh position={[0, 2.6, D / 2 + 1.6]} castShadow>
-        <boxGeometry args={[8, 0.25, 3.4]} />
-        <meshStandardMaterial color="#334155" />
-      </mesh>
-      {/* canopy downlights */}
-      {[-2.4, 0, 2.4].map((x) => (
-        <mesh key={x} position={[x, 2.46, D / 2 + 1.6]} rotation={[Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.18, 16]} />
-          <meshStandardMaterial color="#fde68a" emissive="#fcd34d"
-                                 emissiveIntensity={1.8} toneMapped={false} />
-        </mesh>
-      ))}
-      <Html position={[0, 3.6, D / 2 + 1.7]} center distanceFactor={14}
-            style={{ pointerEvents: "none" }}>
-        <div style={{
-          color: "#fff", fontWeight: 900, fontSize: 20, letterSpacing: 3,
-          textShadow: "0 2px 10px rgba(79,70,229,.8)", whiteSpace: "nowrap",
-        }}>
-          VIRTUAL COMPANY
-        </div>
-      </Html>
+      {/* ── plaza: trees, benches, cars, fountain ── */}
+      <Fountain m={m} position={[13, 0, 30]} />
+      <Tree m={m} position={[-16, 0, 30]} scale={1.2} />
+      <Tree m={m} position={[-24, 0, 20]} scale={1} />
+      <Tree m={m} position={[24, 0, 20]} scale={1.1} />
+      <Tree m={m} position={[-26, 0, 34]} scale={0.9} />
+      <Tree m={m} position={[26, 0, 36]} scale={1} />
+      <Tree m={m} position={[-30, 0, 6]} scale={1.1} />
+      <Tree m={m} position={[30, 0, 4]} scale={1} />
+      <Bench m={m} position={[-8, 0, 26]} rotation={0.3} />
+      <Bench m={m} position={[4, 0, 26]} rotation={-0.3} />
+      <Bench m={m} position={[-14, 0, 18]} rotation={Math.PI / 2} />
+      <Car m={m} position={[-6, 0, 40]} rotation={0.15} />
+      <Car m={m} position={[1, 0, 42]} rotation={-0.1} color={m.accent} />
+      <Car m={m} position={[7, 0, 39]} rotation={0.35} color={m.wall} />
+      <Car m={m} position={[-12, 0, 44]} rotation={Math.PI / 2 + 0.1} color={m.dark} />
 
-      {/* ── exterior plaza ── */}
-      {/* main ground */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <planeGeometry args={[220, 220]} />
-        <meshStandardMaterial color="#0f172a" roughness={0.95} />
-      </mesh>
-      {/* plaza tiles in front of building */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 16]} receiveShadow>
-        <planeGeometry args={[34, 16]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.9} />
-      </mesh>
-      {/* walkway to entrance */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 24]} receiveShadow>
-        <planeGeometry args={[5, 34]} />
-        <meshStandardMaterial color="#334155" roughness={0.85} />
-      </mesh>
-      {/* walkway centre dashes */}
-      {Array.from({ length: 6 }).map((_, i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 12 + i * 5]}>
-          <planeGeometry args={[0.3, 2.2]} />
-          <meshBasicMaterial color="#64748b" />
-        </mesh>
-      ))}
-      {/* parking-lot stripes hint */}
-      {[-14, -7, 7, 14].map((x) => (
-        <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0, 16]}>
-          <planeGeometry args={[0.18, 7]} />
-          <meshBasicMaterial color="#334155" />
-        </mesh>
-      ))}
-      {/* trees + lamps around the plaza */}
-      <Tree position={[-24, 0, 14]} scale={1.15} />
-      <Tree position={[24, 0, 14]} scale={1.15} />
-      <Tree position={[-26, 0, 28]} scale={0.95} />
-      <Tree position={[26, 0, 28]} scale={0.95} />
-      <Tree position={[-30, 0, -8]} scale={1.3} />
-      <Tree position={[30, 0, -8]} scale={1.3} />
-      <LampPost position={[-4, 0, 22]} />
-      <LampPost position={[4, 0, 22]} />
-      <LampPost position={[-4, 0, 34]} />
-      <LampPost position={[4, 0, 34]} />
+      {/* entry walkway bollards */}
+      {[-3.5, 3.5].map((x) =>
+        [20, 26, 32].map((z) => (
+          <mesh key={`${x}-${z}`} material={m.frame} castShadow position={[x, 0.35, z]}>
+            <cylinderGeometry args={[0.12, 0.14, 0.7, 8]} />
+          </mesh>
+        )),
+      )}
     </group>
   );
 }
+
+/** Lightweight workstation (rendered per employee by the world). */
+export function Desk({ position = [0, 0, 0] }: { position?: [number, number, number] }) {
+  const m = useMats();
+  return (
+    <group position={position}>
+      <Box args={[1.7, 0.1, 0.85]} material={m.wood} position={[0, 0.74, 0]} />
+      <Box args={[0.1, 0.72, 0.8]} material={m.frame} position={[-0.78, 0.37, 0]} />
+      <Box args={[0.1, 0.72, 0.8]} material={m.frame} position={[0.78, 0.37, 0]} />
+      {/* monitor */}
+      <Box args={[0.85, 0.5, 0.06]} material={m.dark} position={[0, 1.1, -0.28]} />
+      <Box args={[0.76, 0.4, 0.02]} material={m.accent} position={[0, 1.1, -0.24]} />
+      <Box args={[0.12, 0.1, 0.12]} material={m.dark} position={[0, 0.84, -0.28]} />
+      {/* keyboard + chair */}
+      <Box args={[0.5, 0.03, 0.18]} material={m.dark} position={[0, 0.81, 0.1]} />
+      <mesh material={m.dark} castShadow position={[0, 0.3, 0.75]}>
+        <cylinderGeometry args={[0.26, 0.26, 0.6, 10]} />
+      </mesh>
+      <Box args={[0.55, 0.6, 0.1]} material={m.dark} position={[0, 0.75, 1.0]} />
+    </group>
+  );
+}
+
+/** Which room (Arabic name) a desk slot belongs to — used for the legend. */
+export const ROOMS: Array<{ name: string; x: number; z: number }> = [
+  { name: "الاستقبال", x: 0, z: 9 },
+  { name: "مكتب المدير التنفيذي", x: -13, z: -7 },
+  { name: "غرفة الاجتماعات", x: -3.5, z: 2.5 },
+  { name: "المالية", x: -11, z: 5 },
+  { name: "الهندسة والتقنية", x: 0, z: -9 },
+  { name: "خدمة العملاء", x: 11, z: -6 },
+  { name: "التصميم والتسويق", x: 11, z: 5 },
+  { name: "غرفة الخوادم", x: -15, z: -11 },
+  { name: "صالة الاستراحة", x: 16, z: 5 },
+];

@@ -8,25 +8,31 @@ import { useTheme } from "@/stores/theme";
 import { api } from "@/lib/api";
 
 const NAV = [
-  { section: "Command", items: [
-    { href: "/overview", label: "Company Overview", icon: "◈" },
-    { href: "/world", label: "3D Building", icon: "🏢" },
-    { href: "/conversations", label: "AI Conversations", icon: "💬" },
+  { section: "القيادة", items: [
+    { href: "/overview", label: "نظرة عامة", icon: "◈" },
+    { href: "/world", label: "المبنى ثلاثي الأبعاد", icon: "🏢" },
+    { href: "/conversations", label: "محادثات الذكاء الاصطناعي", icon: "💬" },
   ]},
-  { section: "Organization", items: [
-    { href: "/departments", label: "Departments", icon: "🗂" },
-    { href: "/employees", label: "Employees", icon: "👥" },
-    { href: "/projects", label: "Projects", icon: "🎯" },
-    { href: "/tasks", label: "Tasks", icon: "✓" },
-    { href: "/meetings", label: "Meetings", icon: "📅" },
+  { section: "المؤسسة", items: [
+    { href: "/departments", label: "الأقسام", icon: "🗂" },
+    { href: "/employees", label: "الموظفون", icon: "👥" },
+    { href: "/projects", label: "المشاريع", icon: "🎯" },
+    { href: "/tasks", label: "المهام", icon: "✓" },
+    { href: "/meetings", label: "الاجتماعات", icon: "📅" },
   ]},
-  { section: "Governance", items: [
-    { href: "/reports", label: "Reports", icon: "📊" },
-    { href: "/approvals", label: "Approvals", icon: "⚖" },
-    { href: "/settings", label: "Settings", icon: "⚙" },
-    { href: "/audit-logs", label: "Audit Logs", icon: "🔒" },
+  { section: "الحوكمة", items: [
+    { href: "/reports", label: "التقارير", icon: "📊" },
+    { href: "/approvals", label: "الموافقات", icon: "⚖" },
+    { href: "/settings", label: "الإعدادات", icon: "⚙" },
+    { href: "/audit-logs", label: "سجل التدقيق", icon: "🔒" },
   ]},
 ];
+
+const ROLE_AR: Record<string, string> = {
+  owner: "المالك",
+  manager: "مدير",
+  employee: "موظف",
+};
 
 export default function ConsoleLayout({
   children,
@@ -60,24 +66,24 @@ export default function ConsoleLayout({
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Sidebar */}
+      {/* Sidebar (RTL → right side) */}
       <aside
-        className={`${mobileNav ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-60 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex lg:static`}
+        className={`${mobileNav ? "flex" : "hidden"} fixed inset-y-0 right-0 z-40 w-60 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex lg:static`}
       >
         <div className="border-b border-slate-200 px-4 py-4 dark:border-slate-800">
           <Link href="/overview" className="block">
             <div className="text-sm font-black tracking-tight text-slate-900 dark:text-white">
               VIRTUAL COMPANY
             </div>
-            <div className="text-[10px] uppercase tracking-widest text-brand-500">
-              AI Corporate Sim
+            <div className="text-[10px] tracking-widest text-brand-500">
+              محاكاة الشركات بالذكاء الاصطناعي
             </div>
           </Link>
         </div>
         <nav className="flex-1 overflow-y-auto px-2.5 py-3">
           {NAV.map((g) => (
             <div key={g.section} className="mb-4">
-              <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="px-2 pb-1 text-[10px] font-bold tracking-wider text-slate-400">
                 {g.section}
               </div>
               {g.items.map((it) => {
@@ -94,9 +100,9 @@ export default function ConsoleLayout({
                     }`}
                   >
                     <span className="w-4 text-center text-sm">{it.icon}</span>
-                    {it.label}
+                    <span className="truncate">{it.label}</span>
                     {it.href === "/approvals" && pending != null && pending > 0 && (
-                      <span className="ml-auto rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      <span className="ms-auto rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
                         {pending}
                       </span>
                     )}
@@ -110,7 +116,7 @@ export default function ConsoleLayout({
           <div className="truncate font-semibold text-slate-700 dark:text-slate-200">
             {profile?.display_name || "…"}
           </div>
-          <div className="text-slate-400">{profile?.role}</div>
+          <div className="text-slate-400">{ROLE_AR[profile?.role ?? ""] ?? profile?.role}</div>
         </div>
       </aside>
 
@@ -120,22 +126,22 @@ export default function ConsoleLayout({
           <button
             className="btn-ghost px-2 py-1 lg:hidden"
             onClick={() => setMobileNav((v) => !v)}
-            aria-label="Toggle navigation"
+            aria-label="فتح القائمة"
           >
             ☰
           </button>
           <div className="text-xs text-slate-400">
-            {new Date().toLocaleDateString(undefined, {
+            {new Date().toLocaleDateString("ar-SA", {
               weekday: "long", year: "numeric", month: "long", day: "numeric",
             })}
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ms-auto flex items-center gap-2">
             <button className="btn-ghost px-2.5 py-1.5" onClick={toggle}
-                    title="Toggle theme">
+                    title="تبديل المظهر">
               {theme === "dark" ? "☀️" : "🌙"}
             </button>
             <Link href="/world" className="btn-primary px-3 py-1.5 text-xs">
-              🏢 Enter 3D Building
+              🏢 دخول المبنى
             </Link>
             <button
               className="btn-ghost px-3 py-1.5 text-xs"
@@ -144,7 +150,7 @@ export default function ConsoleLayout({
                 router.replace("/login");
               }}
             >
-              Sign out
+              تسجيل الخروج
             </button>
           </div>
         </header>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, API_BASE } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useAuth } from "@/stores/auth";
 
 type TokenResp = {
@@ -15,8 +15,8 @@ type TokenResp = {
 export default function LoginPage() {
   const router = useRouter();
   const setSession = useAuth((s) => s.setSession);
-  const [email, setEmail] = useState("owner@virtualcompany.test");
-  const [password, setPassword] = useState("Owner!Demo123");
+  const [identifier, setIdentifier] = useState("ehabmgalyazid");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -25,11 +25,14 @@ export default function LoginPage() {
     setError("");
     setBusy(true);
     try {
-      const t = await api.post<TokenResp>("/api/auth/login", { email, password });
+      const t = await api.post<TokenResp>("/api/auth/login", {
+        email: identifier,
+        password,
+      });
       setSession(t.access_token);
       router.replace("/overview");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : "فشل تسجيل الدخول");
     } finally {
       setBusy(false);
     }
@@ -41,7 +44,7 @@ export default function LoginPage() {
         <div className="border-b border-slate-200 bg-gradient-to-r from-brand-700 to-brand-500 px-6 py-5 text-white dark:border-slate-800">
           <div className="text-lg font-black tracking-tight">VIRTUAL COMPANY</div>
           <div className="text-xs text-brand-100">
-            3D AI Corporate Simulation · Management Console
+            محاكاة الشركة الذكية · لوحة تحكم المالك
           </div>
         </div>
         <form onSubmit={submit} className="space-y-4 p-6">
@@ -51,41 +54,32 @@ export default function LoginPage() {
             </div>
           )}
           <div>
-            <label className="label">Email</label>
+            <label className="label">اسم المستخدم</label>
             <input
               className="input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              dir="ltr"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               autoComplete="username"
+              placeholder="ehabmgalyazid"
             />
           </div>
           <div>
-            <label className="label">Password</label>
+            <label className="label">كلمة المرور</label>
             <input
               className="input"
               type="password"
+              dir="ltr"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
             />
           </div>
           <button className="btn-primary w-full" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"}
+            {busy ? "جارٍ الدخول…" : "تسجيل الدخول"}
           </button>
-          <div className="rounded-lg bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
-            <b>SEED accounts (test data):</b>
-            <br />
-            owner@virtualcompany.test / Owner!Demo123{" "}
-            <span className="text-brand-500">(owner)</span>
-            <br />
-            coo@virtualcompany.test / Staff!Demo123{" "}
-            <span className="text-brand-500">(manager)</span>
-            <br />
-            creator@virtualcompany.test / Staff!Demo123{" "}
-            <span className="text-brand-500">(employee)</span>
-            <div className="mt-1.5 text-[10px] text-slate-400">
-              API: {API_BASE || "/api (proxied to backend)"}
-            </div>
+          <div className="rounded-lg bg-slate-50 p-3 text-center text-[11px] text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+            الدخول باسم المستخدم <b dir="ltr">ehabmgalyazid</b> — لا توجد بيانات تجريبية.
           </div>
         </form>
       </div>
