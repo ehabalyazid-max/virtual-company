@@ -94,7 +94,7 @@ def _prune_site_packages() -> int:
     import shutil
     freed = 0
     prune_names = {
-        "zstandard", "uvloop", "greenlet", "langsmith", "xxhash", "pygments",
+        "zstandard", "uvloop", "langsmith", "xxhash", "pygments",  # greenlet kept: playwright sync needs it
         "pytest", "_pytest", "pluggy", "iniconfig", "ruff", "coverage",
         "langgraph", "langchain_core", "langchain_openai", "langchain",
         "httptools", "watchfiles", "tokenizers", "tqdm",
