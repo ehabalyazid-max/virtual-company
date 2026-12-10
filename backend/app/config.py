@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # API keys are read from env ONLY — never stored in DB, never exposed to frontend
     openai_api_key: str = ""
     anthropic_api_key: str = ""
+    # Arena.ai gateway (OpenAI-compatible) — real multi-model agent replies
+    arena_api_key: str = ""
+    arena_base_url: str = "https://api.arena.ai/v1"
+    arena_model: str = "claude-sonnet-5"
     ai_timeout_seconds: int = 60
     ai_max_tokens_default: int = 2048
 

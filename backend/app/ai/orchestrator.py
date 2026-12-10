@@ -141,9 +141,21 @@ def _agent_tool_loop(
                     error=result.get("error"),
                     duration_ms=int((time.monotonic() - t1) * 1000),
                 )
-                messages.append({"role": "assistant",
-                                 "content": json.dumps({"tool_call": tc["name"]})})
+                # OpenAI/Anthropic tool protocol: assistant declares tool_calls,
+                # tool message carries the matching tool_call_id.
+                tc_id = tc.get("id") or f"call_{uuid.uuid4().hex[:24]}"
+                messages.append({
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [{
+                        "id": tc_id,
+                        "type": "function",
+                        "function": {"name": tc["name"],
+                                     "arguments": json.dumps(tc.get("args") or {})},
+                    }],
+                })
                 messages.append({"role": "tool",
+                                 "tool_call_id": tc_id,
                                  "content": json.dumps(result, default=str)})
             continue  # let the model consume tool results
 
@@ -414,6 +426,27 @@ def run_owner_instruction(db: Session, user: User, instruction: str,
             if s["requires_owner_approval"]:
                 lines.append("⚠ Sensitive aspects detected — owner approvals created where needed.")
             s["report"] = "\n".join(lines)
+            # Real agent reply: when a live LLM provider is active (arena/openai/…),
+            # the CEO answers the owner in natural language instead of template text.
+            try:
+                prov = get_provider(db)
+                if prov.name != "mock":
+                    resp = prov.chat(
+                        [{"role": "system",
+                          "content": (
+                              "You are the CEO agent of VIRTUAL COMPANY. Reply to the owner "
+                              "as a real agent: natural prose in the same language as the "
+                              "instruction (Arabic if it was Arabic), concise, first person. "
+                              "State what was done, the key result, and one recommended next "
+                              "step. No JSON, no English labels, no markdown headers.")},
+                         {"role": "user",
+                          "content": (f"Owner instruction: {s['instruction']}\n\n"
+                                      f"Execution report:\n{s['report']}")}],
+                        temperature=0.4, max_tokens=500)
+                    if not resp.error and resp.content.strip():
+                        s["reply"] = resp.content.strip()
+            except Exception:
+                pass
             rep = Report(company_id=1,
                          title=f"Instruction report — {s['instruction'][:60]}",
                          kind="custom", summary=s["report"][:500],
@@ -441,6 +474,7 @@ def run_owner_instruction(db: Session, user: User, instruction: str,
         "subtasks_created": len(final_state.get("subtasks", [])),
         "results": final_state.get("results", []),
         "report": final_state.get("report", ""),
+        "reply": final_state.get("reply") or final_state.get("report", ""),
         "report_id": final_state.get("report_id"),
         "errors": final_state.get("errors", []),
         "requires_owner_approval": final_state.get("requires_owner_approval", False),
@@ -458,8 +492,8 @@ def agent_conversation_reply(db: Session, user: User, employee: Employee,
                                          "أوصل", "نفذ", "أنشئ", "قم ب")):
         # CEO treats instructions as work orders
         outcome = run_owner_instruction(db, user, user_text)
-        return outcome["report"] or "Instruction processed with errors: " + "; ".join(
-            outcome["errors"])
+        return (outcome.get("reply") or outcome.get("report")
+                or "Instruction processed with errors: " + "; ".join(outcome["errors"]))
 
     system = (f"You are {employee.name}, {employee.title} at VIRTUAL COMPANY.\n"
               f"employee_code: {employee.employee_code}\n{employee.system_instructions}\n"

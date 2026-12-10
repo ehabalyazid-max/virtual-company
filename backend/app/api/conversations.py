@@ -116,8 +116,9 @@ def post_message(conversation_id: int, body: MessageCreate, user: CurrentUser,
         # run the full orchestration pipeline as a queued job (verified execution)
         outcome = submit(run_owner_instruction, db, user, body.content,
                          conversation=c, job_name="owner_instruction")
-        reply = outcome.get("result", {}).get("report") if outcome.get("mode") == "inproc" \
-            else "Instruction queued for execution."
+        result = outcome.get("result") if outcome.get("mode") == "inproc" else {}
+        reply = (result.get("reply") or result.get("report")) \
+            if outcome.get("mode") == "inproc" else "Instruction queued for execution."
         meta = {"orchestration": _safe_meta(outcome)}
     else:
         reply = agent_conversation_reply(db, user, target, history, body.content,

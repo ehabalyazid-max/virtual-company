@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import httpx
@@ -91,7 +92,10 @@ class OpenAICompatProvider(AIProvider):
                     f"{self.base_url}/chat/completions", json=body,
                     headers={"Authorization": f"Bearer {self.api_key}"},
                 )
-                r.raise_for_status()
+                if r.status_code >= 400:
+                    return ProviderResponse(
+                        error=f"openai: HTTP {r.status_code} {r.text[:300]}",
+                        provider=self.name, model=self.model)
                 data = r.json()
         except Exception as exc:
             return ProviderResponse(error=f"openai: {exc}", provider=self.name, model=self.model)
@@ -111,6 +115,61 @@ class OpenAICompatProvider(AIProvider):
             tokens_out=usage.get("completion_tokens", 0),
             model=self.model, provider=self.name,
         )
+
+
+class ArenaProvider(OpenAICompatProvider):
+    """Arena.ai gateway (OpenAI-compatible) — real LLM replies, hot-switchable."""
+    name = "arena"
+
+    def __init__(self, model: str | None = None, api_key: str | None = None,
+                 base_url: str | None = None):
+        super().__init__(
+            base_url=base_url or settings.arena_base_url,
+            model=model or settings.arena_model,
+            api_key=api_key if api_key is not None else settings.arena_api_key,
+        )
+
+    @staticmethod
+    def _sanitize_name(name: str) -> str:
+        """Arena requires tool names to match ^[a-zA-Z0-9_-]{1,128}$."""
+        return re.sub(r"[^a-zA-Z0-9_-]", "_", name)[:128]
+
+    def chat(self, messages, *, tools=None, json_mode=False,
+             temperature=0.3, max_tokens=2048) -> ProviderResponse:
+        if json_mode:
+            # Arena upstream rejects response_format=json_object — enforce JSON via prompt.
+            messages = [dict(m) for m in messages]
+            nudge = ("\n\nRespond with ONE valid JSON object only — "
+                     "no markdown fences, no commentary.")
+            if messages and messages[0].get("role") == "system":
+                messages[0]["content"] = str(messages[0].get("content", "")) + nudge
+            else:
+                messages.insert(0, {"role": "system",
+                                    "content": "Respond with ONE valid JSON object only."})
+            json_mode = False
+        # Sanitize tool names outbound, map them back inbound.
+        name_map: dict[str, str] = {}
+        if tools:
+            cleaned = []
+            for t in tools:
+                t2 = dict(t)
+                sn = self._sanitize_name(str(t2.get("name", "")))
+                if sn != t2.get("name"):
+                    name_map[sn] = t2["name"]
+                t2["name"] = sn
+                cleaned.append(t2)
+            tools = cleaned
+        resp = super().chat(messages, tools=tools, json_mode=json_mode,
+                            temperature=temperature, max_tokens=max_tokens)
+        for tc in resp.tool_calls:
+            orig = name_map.get(tc.get("name", ""))
+            if orig:
+                tc["name"] = orig
+        if resp.error:
+            resp.error = resp.error.replace("openai:", "arena:", 1)
+        if not resp.provider:
+            resp.provider = self.name
+        return resp
 
 
 class AnthropicProvider(AIProvider):

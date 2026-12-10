@@ -16,7 +16,7 @@ from app.services.audit import audit
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
-KNOWN_PROVIDERS = {"mock", "ollama", "openai", "anthropic"}
+KNOWN_PROVIDERS = {"mock", "ollama", "openai", "anthropic", "arena"}
 
 
 @router.get("")
@@ -63,9 +63,10 @@ def switch_provider(body: ProviderSwitch, owner: RequireOwner,
     """Owner hot-switches the AI provider — no rebuild required (spec §2/§5)."""
     if body.provider not in KNOWN_PROVIDERS:
         raise HTTPException(422, f"provider must be one of {sorted(KNOWN_PROVIDERS)}")
-    if body.provider in ("openai", "anthropic") and not (
-        app_settings.openai_api_key if body.provider == "openai" else app_settings.anthropic_api_key
-    ):
+    _key_for = {"openai": app_settings.openai_api_key,
+                "anthropic": app_settings.anthropic_api_key,
+                "arena": app_settings.arena_api_key}
+    if body.provider in _key_for and not _key_for[body.provider]:
         raise HTTPException(409, f"{body.provider} API key not configured in backend env")
     row = db.execute(select(ProviderConfig).where(
         ProviderConfig.provider == body.provider)).scalar_one_or_none()
