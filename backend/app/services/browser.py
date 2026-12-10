@@ -18,18 +18,67 @@ import time
 from pathlib import Path
 from typing import Any
 
+# Browser binaries live OUTSIDE the deploy bundle: on Vercel they are fetched
+# into /tmp on first use (cold start) — keeps the function under size limits.
+os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/tmp/pw-browsers")
+
 SHOT_DIR = Path(os.environ.get("BROWSER_SHOT_DIR", "/tmp/vc_browser"))
 SHOT_PATH = SHOT_DIR / "live.png"
 _LOCK = threading.RLock()
 _STATE: dict[str, Any] = {"pw": None, "browser": None, "page": None,
                           "url": "", "title": "", "error": "", "shots": 0,
                           "last_action": ""}
+_INSTALL_LOCK = threading.Lock()
+_INSTALL: dict[str, Any] = {"done": False, "installing": False, "error": ""}
+
+
+def ensure_browser(timeout: int = 280) -> str:
+    """Install Chromium into PLAYWRIGHT_BROWSERS_PATH on first use (no-op if
+    already present). Returns "" when ready, Arabic error message otherwise."""
+    if _INSTALL["done"]:
+        return ""
+    with _INSTALL_LOCK:
+        if _INSTALL["done"]:
+            return ""
+        if _INSTALL["error"] and not _INSTALL["installing"]:
+            return _INSTALL["error"]
+        _INSTALL["installing"] = True
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as probe:
+                exe = probe.chromium.executable_path
+            if exe and os.path.exists(exe):
+                _INSTALL.update(done=True, installing=False, error="")
+                return ""
+        except Exception:
+            pass
+        try:
+            import subprocess
+            import sys
+            r = subprocess.run(
+                [sys.executable, "-m", "playwright", "install", "chromium"],
+                env=dict(os.environ), capture_output=True, text=True,
+                timeout=timeout,
+            )
+            if r.returncode != 0:
+                msg = (r.stderr or r.stdout or "").strip()[-400:]
+                _INSTALL.update(installing=False,
+                                error=f"فشل تثبيت المتصفح: {msg}")
+                return _INSTALL["error"]
+            _INSTALL.update(done=True, installing=False, error="")
+            return ""
+        except Exception as exc:
+            _INSTALL.update(installing=False, error=f"خطأ تثبيت المتصفح: {exc}")
+            return _INSTALL["error"]
 
 
 def _ensure_page():
     """Lazily start Chromium + return the shared page (inside lock)."""
     if _STATE["page"] is not None and not _STATE["page"].is_closed():
         return _STATE["page"]
+    err = ensure_browser()
+    if err:
+        raise RuntimeError(err)
     from playwright.sync_api import sync_playwright
     pw = sync_playwright().start()
     browser = pw.chromium.launch(
@@ -57,17 +106,22 @@ def _shot(page) -> None:
 
 
 def status() -> dict[str, Any]:
+    # probing status kicks off a background install (the frontend polls it
+    # while the live panel is open → browser ready before the first order)
+    if not _INSTALL["done"] and not _INSTALL["installing"]:
+        threading.Thread(target=ensure_browser, daemon=True).start()
     with _LOCK:
         page = _STATE.get("page")
         open_ = bool(page and not page.is_closed())
         return {
             "available": _playwright_available(),
+            "installing": bool(_INSTALL["installing"] and not _INSTALL["done"]),
             "open": open_,
             "url": _STATE["url"],
             "title": _STATE["title"],
             "last_action": _STATE["last_action"],
             "shots": _STATE["shots"],
-            "error": _STATE["error"],
+            "error": _STATE["error"] or _INSTALL["error"],
         }
 
 
