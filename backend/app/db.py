@@ -17,10 +17,12 @@ def _make_engine() -> Engine:
     else:
         kwargs["pool_size"] = 10
         kwargs["max_overflow"] = 20
-    # Supabase shared pooler (transaction mode) does not support prepared
-    # statements — disable psycopg's implicit prepare threshold (serverless-safe).
+    # Supabase shared pooler (transaction mode) reuses server connections across
+    # clients WITHOUT deallocating prepared statements — any PREPARE can collide
+    # ("already exists"). Disable psycopg auto-prepare entirely with None
+    # (0/-1 mean "prepare immediately" and DO collide).
     if "pooler.supabase.com" in settings.database_url:
-        kwargs["connect_args"] = {"prepare_threshold": 0, "connect_timeout": 10}
+        kwargs["connect_args"] = {"prepare_threshold": None, "connect_timeout": 10}
         kwargs.pop("pool_size", None)
         kwargs.pop("max_overflow", None)
     eng = create_engine(settings.database_url, **kwargs)

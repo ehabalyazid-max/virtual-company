@@ -339,6 +339,30 @@ def execute_tool(db: Session, employee: Employee | None, name: str, args: dict) 
             # read managers may still write tasks? — strict: deny
             return {"error": f"permission denied: requires {t.requires_permission}"}
     try:
-        return t.handler(db, employee, args or {})
+        return t.handler(db, employee, _coerce_args(args or {}))
     except Exception as exc:  # tool failures are reported, never faked as success
+        # A failed SQL statement poisons the open transaction (Postgres aborts it).
+        # Roll back so subsequent agent steps and logs keep working.
+        try:
+            db.rollback()
+        except Exception:
+            pass
         return {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _coerce_args(args: dict) -> dict:
+    """Models sometimes pass numeric ids as strings — Postgres refuses
+    `integer = character varying`, so coerce id-like values to int here
+    (single choke point for every tool)."""
+    out: dict = {}
+    for k, v in args.items():
+        if isinstance(v, str) and (
+            (k.endswith("_id") and k != "correlation_id")
+            or k in ("limit", "hop", "importance", "entity_id")
+        ):
+            try:
+                v = int(v)
+            except (TypeError, ValueError):
+                pass
+        out[k] = v
+    return out
