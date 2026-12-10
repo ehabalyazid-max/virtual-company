@@ -17,7 +17,7 @@ def _login(client, email, password):
 
 
 def _owner(client):
-    return _login(client, "owner@virtualcompany.test", "Owner!Demo123")
+    return _login(client, "ehab.galal@smell-smile.com", "01033933754")
 
 
 def test_ceo_orchestration_creates_verified_tasks(client, db):

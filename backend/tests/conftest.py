@@ -46,12 +46,12 @@ def client(app):
 @pytest.fixture()
 def owner_token(client) -> str:
     r = client.post("/api/auth/login",
-                    json={"email": "owner@virtualcompany.test", "password": "Owner!Demo123"})
+                    json={"email": "ehab.galal@smell-smile.com", "password": "01033933754"})
     if r.status_code != 200:  # seed not yet run → seed now
         from seed import seed
         seed()
         r = client.post("/api/auth/login",
-                        json={"email": "owner@virtualcompany.test", "password": "Owner!Demo123"})
+                        json={"email": "ehab.galal@smell-smile.com", "password": "01033933754"})
     assert r.status_code == 200, r.text
     return r.json()["access_token"]
 

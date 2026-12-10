@@ -58,7 +58,7 @@ npm run dev                    # http://localhost:3000 (يمرّر /api إلى :
 
 | الدور | Email | Password |
 |---|---|---|
-| **Owner** (المدير الأعلى) | `owner@virtualcompany.test` | `Owner!Demo123` |
+| **Owner** (المدير الأعلى) | `ehab.galal@smell-smile.com` | `01033933754` |
 | Manager (COO) | `coo@virtualcompany.test` | `Staff!Demo123` |
 | Employee (Content Creator) | `creator@virtualcompany.test` | `Staff!Demo123` |
 

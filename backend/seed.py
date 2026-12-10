@@ -309,9 +309,9 @@ def seed() -> None:
 
         # Users (SEED credentials — documented in README, change in production)
         users = [
-            User(company_id=1, email="owner@virtualcompany.test",
-                 password_hash=hash_password("Owner!Demo123"), role="owner",
-                 display_name="Company Owner", employee_id=None),
+            User(company_id=1, email="ehab.galal@smell-smile.com",
+                 password_hash=hash_password("01033933754"), role="owner",
+                 display_name="Ehab (Company Owner)", employee_id=None),
             User(company_id=1, email="coo@virtualcompany.test",
                  password_hash=hash_password("Staff!Demo123"), role="manager",
                  display_name="Layla Al-Mutairi (COO)", employee_id=emp_map["VC-002"].id),

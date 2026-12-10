@@ -52,7 +52,7 @@ def test_password_hashing_roundtrip():
 def test_jwt_roundtrip(db):
     from seed import seed
     seed()
-    user = db.execute(select(User).where(User.email == "owner@virtualcompany.test")).scalar_one()
+    user = db.execute(select(User).where(User.email == "ehab.galal@smell-smile.com")).scalar_one()
     token = create_access_token(user)
     payload = decode_token(token)
     assert int(payload["sub"]) == user.id and payload["role"] == "owner"
