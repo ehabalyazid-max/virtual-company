@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🏢 VIRTUAL COMPANY — حسابات الدخول والوصول</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Tahoma, "Cairo", system-ui, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%);
+    min-height: 100vh; color: #e2e8f0; padding: 32px 16px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  .hero {
+    text-align: center; padding: 34px 20px; border-radius: 20px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+    backdrop-filter: blur(8px); margin-bottom: 26px;
+  }
+  .hero h1 { font-size: 30px; letter-spacing: 2px; color: #fff; }
+  .hero h1 span { color: #818cf8; }
+  .hero p { margin-top: 8px; color: #94a3b8; font-size: 14px; }
+  .badge {
+    display: inline-block; margin-top: 14px; padding: 5px 16px; border-radius: 999px;
+    background: #22c55e22; color: #4ade80; border: 1px solid #22c55e55;
+    font-size: 12px; font-weight: 700;
+  }
+  h2 { font-size: 17px; margin: 26px 0 12px; color: #c7d2fe; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .card {
+    background: rgba(15,23,42,.75); border: 1px solid rgba(148,163,184,.25);
+    border-radius: 16px; padding: 20px; position: relative; overflow: hidden;
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: #818cf8; }
+  .card::before {
+    content: ""; position: absolute; top: 0; right: 0; left: 0; height: 4px;
+    background: linear-gradient(90deg, #6366f1, #a855f7);
+  }
+  .card.owner::before { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+  .role { font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #818cf8; text-transform: uppercase; }
+  .card.owner .role { color: #fbbf24; }
+  .name { font-size: 16px; font-weight: 700; color: #fff; margin: 6px 0 14px; }
+  .field {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: rgba(255,255,255,.06); border-radius: 10px; padding: 9px 12px; margin-bottom: 8px;
+    direction: ltr; text-align: left;
+  }
+  .field label { font-size: 10px; color: #64748b; font-weight: 700; }
+  .field code { font-family: Consolas, monospace; font-size: 13px; color: #a5b4fc; font-weight: 700; }
+  .field .pw { color: #4ade80; letter-spacing: .5px; }
+  .copy {
+    margin-top: 6px; width: 100%; padding: 8px; border: 0; border-radius: 9px;
+    background: #4f46e5; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer;
+    font-family: inherit;
+  }
+  .copy:hover { background: #4338ca; }
+  .copy.ok { background: #16a34a; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; }
+  .link {
+    flex: 1; min-width: 200px; text-decoration: none; text-align: center;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14);
+    color: #e2e8f0; padding: 14px; border-radius: 13px; font-size: 13.5px; font-weight: 700;
+    transition: .15s;
+  }
+  .link:hover { background: #6366f1; border-color: #6366f1; color: #fff; }
+  .link small { display: block; font-weight: 400; font-size: 11px; color: #94a3b8; margin-top: 3px; }
+  .link:hover small { color: #c7d2fe; }
+  .note {
+    margin-top: 22px; background: rgba(245,158,11,.1); border: 1px solid #f59e0b55;
+    border-radius: 13px; padding: 14px 16px; font-size: 13px; color: #fcd34d; line-height: 1.9;
+  }
+  .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
+  .feat {
+    background: rgba(255,255,255,.05); border-radius: 11px; padding: 11px 13px;
+    font-size: 12.5px; color: #cbd5e1; border-right: 3px solid #6366f1;
+  }
+  footer { text-align: center; margin-top: 30px; font-size: 11.5px; color: #64748b; }
+  @media print { body { background: #fff; color: #111; } .card, .hero { background: #f8fafc; border-color: #cbd5e1; } .name, .hero h1 { color: #0f172a; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <h1>🏢 VIRTUAL <span>COMPANY</span></h1>
+    <p>نظام الشركة الافتراضية · محاكاة مؤسسات ثلاثية الأبعاد بموظفين AI حقيقيين</p>
+    <div class="badge">✅ النظام يعمل — افتح المعاينة المباشرة وسجّل الدخول</div>
+  </div>
+
+  <h2>🔑 حسابات الدخول (بيانات اختبار SEED)</h2>
+  <div class="cards">
+
+    <div class="card owner">
+      <div class="role">👑 Owner — المدير الأعلى</div>
+      <div class="name">الحساب الأساسي (كل الصلاحيات)</div>
+      <div class="field"><span><label>EMAIL</label><br><code>owner@virtualcompany.test</code></span></div>
+      <div class="field"><span><label>PASSWORD</label><br><code class="pw">Owner!Demo123</code></span></div>
+      <button class="copy" onclick="cp('owner@virtualcompany.test | Owner!Demo123', this)">📋 نسخ الإيميل والباسورد</button>
+    </div>
+
+    <div class="card">
+      <div class="role">🧭 Manager — COO</div>
+      <div class="name">حساب مدير (صلاحيات متوسطة)</div>
+      <div class="field"><span><label>EMAIL</label><br><code>coo@virtualcompany.test</code></span></div>
+      <div class="field"><span><label>PASSWORD</label><br><code class="pw">Staff!Demo123</code></span></div>
+      <button class="copy" onclick="cp('coo@virtualcompany.test | Staff!Demo123', this)">📋 نسخ البيانات</button>
+    </div>
+
+    <div class="card">
+      <div class="role">✍️ Employee — Content Creator</div>
+      <div class="name">حساب موظف عادي (صلاحيات محدودة)</div>
+      <div class="field"><span><label>EMAIL</label><br><code>creator@virtualcompany.test</code></span></div>
+      <div class="field"><span><label>PASSWORD</label><br><code class="pw">Staff!Demo123</code></span></div>
+      <button class="copy" onclick="cp('creator@virtualcompany.test | Staff!Demo123', this)">📋 نسخ البيانات</button>
+    </div>
+
+  </div>
+
+  <h2>🔗 روابط سريعة</h2>
+  <div class="links">
+    <a class="link" href="./">🏠 صفحة الدخول (Login)<small>افتح المعاينة وسجّل الدخول بحساب المالك</small></a>
+    <a class="link" href="./world">🏢 المبنى ثلاثي الأبعاد<small>WASD + ماوس · تبديل الطوابق · اختر الموظفين</small></a>
+    <a class="link" href="./overview">📊 لوحة التحكم<small>إحصائيات حيّة للمهام والموظفين</small></a>
+    <a class="link" href="./conversations">💬 محادثة مع الـ CEO<small>اكتب أمرك وسيوزّعه على الموظفين</small></a>
+    <a class="link" href="http://localhost:8000/api/docs" target="_blank">📖 Swagger API<small>توثيق الـ API التفاعلي</small></a>
+    <a class="link" href="./settings">⚙️ إعدادات الذكاء الاصطناعي<small>تبديل المزوّد: mock / ollama / openai / anthropic</small></a>
+  </div>
+
+  <h2>✨ ملخص النظام</h2>
+  <div class="feats">
+    <div class="feat">🏬 مبنى 3 طوابق بـ 9 أقسام وشخصيات GLB حقيقية</div>
+    <div class="feat">🤖 15 موظف AI بمهارات وأدوات وصلاحيات لكل واحد</div>
+    <div class="feat">🧠 CEO يجزّئ أوامرك لمهام وينفّذها بتوثيق كامل</div>
+    <div class="feat">⚖️ كل عمل حساس ينتظر موافقة المالك</div>
+    <div class="feat">🔒 سجل تدقيق غير قابل للتعديل + RBAC</div>
+    <div class="feat">🔌 تبديل مزوّد الذكاء الاصطناعي بدون إعادة بناء</div>
+    <div class="feat">📚 ذاكرة مشتركة + بحث RAG بصلاحيات وصول</div>
+    <div class="feat">✅ 33 اختبار (25 Backend + 8 Frontend) كلها ناجحة</div>
+  </div>
+
+  <div class="note">
+    ⚠️ <b>مهم:</b> هذه حسابات <b>اختبار (SEED)</b> لغرض التجربة فقط — غيّرها أو احذفها قبل النشر الفعلي.
+    مسارات التشغيل: <code style="direction:ltr">docker compose up --build</code> (الإنتاج) أو تشغيل
+    Backend و Frontend يدويًا كما في README. كل الأسرار (مفاتيح AI) تُوضع في ملف <code>.env</code> على الخادم فقط.
+  </div>
+
+  <footer>VIRTUAL COMPANY · 3D AI Corporate Simulation · تم إنشاء هذا الملف للحسابات والوصول السريع</footer>
+</div>
+
+<script>
+function cp(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    const old = btn.textContent;
+    btn.textContent = "✅ تم النسخ!";
+    btn.classList.add("ok");
+    setTimeout(() => { btn.textContent = old; btn.classList.remove("ok"); }, 1600);
+  });
+}
+</script>
+</body>
+</html>

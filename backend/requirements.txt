@@ -1,0 +1,21 @@
+# VIRTUAL COMPANY — backend requirements
+# Core
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+sqlalchemy>=2.0.30,<3
+alembic>=1.13,<2
+pydantic>=2.7,<3
+pydantic-settings>=2.3,<3
+python-multipart>=0.0.9
+# Auth
+PyJWT>=2.8,<3
+# DB drivers (prod: postgres via docker-compose)
+psycopg[binary]>=3.1,<4
+# HTTP client (AI providers, integrations)
+httpx>=0.27,<1
+# Optional: LangGraph agent graph (falls back to built-in engine if absent)
+langgraph>=0.2,<1
+# Dev / test
+pytest>=8,<9
+pytest-asyncio>=0.23,<1
+ruff>=0.5,<1

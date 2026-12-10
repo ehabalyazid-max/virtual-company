@@ -1,0 +1,87 @@
+# VIRTUAL COMPANY — full local stack (production-shaped)
+# Usage:  cp .env.example .env && docker compose up --build
+# Docs:   README.md
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: virtual
+      POSTGRES_PASSWORD: virtual
+      POSTGRES_DB: virtual_company
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U virtual"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://virtual:virtual@db:5432/virtual_company
+      REDIS_URL: redis://redis:6379/0
+      QUEUE_BACKEND: celery
+      CORS_ORIGINS: http://localhost:3000
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "python -m alembic upgrade head &&
+             python -m seed &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  worker:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://virtual:virtual@db:5432/virtual_company
+      REDIS_URL: redis://redis:6379/0
+      QUEUE_BACKEND: celery
+    depends_on:
+      - db
+      - redis
+    command: celery -A app.workers.celery_app.celery_app worker --loglevel=info
+
+  frontend:
+    build: ./frontend
+    env_file: .env
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    command: npm run start
+
+  # ── OPTIONAL local models ──────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+  # ── OPTIONAL automation hub ────────────────────────────────
+  n8n:
+    image: n8nio/n8n:latest
+    profiles: ["automation"]
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_BASIC_AUTH_ACTIVE: "false"
+
+volumes:
+  pgdata:
+  ollama:
