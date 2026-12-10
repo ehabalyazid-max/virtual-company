@@ -22,6 +22,14 @@ from typing import Any
 # into /tmp on first use (cold start) — keeps the function under size limits.
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/tmp/pw-browsers")
 
+# Vercel's runtime lacks libatomic.so.1 (needed by Playwright's bundled node)
+# — ship it with the app and expose it to every child process.
+_VC_LIBS = Path(__file__).resolve().parent.parent / "vc_libs"
+if _VC_LIBS.is_dir():
+    os.environ["LD_LIBRARY_PATH"] = (
+        f"{_VC_LIBS}{os.pathsep}{os.environ.get('LD_LIBRARY_PATH', '')}".rstrip(os.pathsep)
+    )
+
 SHOT_DIR = Path(os.environ.get("BROWSER_SHOT_DIR", "/tmp/vc_browser"))
 SHOT_PATH = SHOT_DIR / "live.png"
 _LOCK = threading.RLock()
@@ -55,9 +63,18 @@ def ensure_browser(timeout: int = 280) -> str:
         try:
             import subprocess
             import sys
+            env = dict(os.environ)
+            # make sure the child python sees the same site-packages as we do
+            try:
+                import playwright as _pwm
+                _sp = str(Path(_pwm.__file__).resolve().parent.parent)
+                env["PYTHONPATH"] = os.pathsep.join(
+                    [x for x in [_sp, env.get("PYTHONPATH", "")] if x])
+            except Exception:
+                pass
             r = subprocess.run(
                 [sys.executable, "-m", "playwright", "install", "chromium"],
-                env=dict(os.environ), capture_output=True, text=True,
+                env=env, capture_output=True, text=True,
                 timeout=timeout,
             )
             if r.returncode != 0:
