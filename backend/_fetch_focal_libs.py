@@ -31,7 +31,7 @@ PKGS = [
     "libncurses6", "libtinfo6",
     "libwayland-server0", "libwayland-client0", "libwayland-egl1",
     "libwayland-cursor0", "libepoxy0", "libxcursor1", "libxinerama1",
-    "libxtst6",
+    "libxtst6", "libbsd0", "libmd0", "libglvnd0", "libgl1", "libglx0",
 ]
 HERE = Path(__file__).resolve().parent
 VC_LIBS = HERE / "vc_libs"
