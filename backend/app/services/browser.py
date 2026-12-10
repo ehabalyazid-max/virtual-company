@@ -21,6 +21,14 @@ from typing import Any
 # Browser binaries live OUTSIDE the deploy bundle: on Vercel they are fetched
 # into /tmp on first use (cold start) — keeps the function under size limits.
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/tmp/pw-browsers")
+# Vercel's HOME is read-only — chromium + the playwright node driver both try
+# to write under ~/ (crashpad, config) and fail with EACCES. Point it to /tmp.
+for _k, _v in (("HOME", "/tmp/pw-home"),
+               ("XDG_CONFIG_HOME", "/tmp/pw-home/.config"),
+               ("XDG_CACHE_HOME", "/tmp/pw-home/.cache"),
+               ("XDG_DATA_HOME", "/tmp/pw-home/.local/share")):
+    os.environ.setdefault(_k, _v)
+Path("/tmp/pw-home").mkdir(parents=True, exist_ok=True)
 
 # Vercel's runtime lacks libatomic.so.1 (needed by Playwright's bundled node)
 # — ship it with the app and expose it to every child process.
@@ -340,27 +348,55 @@ def ensure_browser(timeout: int = 280) -> str:
 
 
 def _ensure_page():
-    """Lazily start Chromium + return the shared page (inside lock)."""
+    """Lazily start Chromium + return the shared page (inside lock).
+    Every step records its own error and cleans up on failure so a broken
+    attempt never leaks a half-started playwright loop on this thread."""
     if _STATE["page"] is not None and not _STATE["page"].is_closed():
         return _STATE["page"]
     err = ensure_browser()
     if err:
         raise RuntimeError(err)
     from playwright.sync_api import sync_playwright
-    pw = sync_playwright().start()
-    browser = pw.chromium.launch(
-        headless=True,
-        args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
-    )
-    ctx = browser.new_context(
-        viewport={"width": 1440, "height": 900},
-        locale="en-US",
-        user_agent=("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"),
-    )
-    page = ctx.new_page()
-    _STATE.update(pw=pw, browser=browser, page=page, error="")
-    return page
+    pw = None
+    browser = None
+    step = "start"
+    try:
+        pw = sync_playwright().start()
+        step = "launch"
+        browser = pw.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+                  "--disable-gpu-sandbox", "--no-zygote"],
+        )
+        step = "context"
+        ctx = browser.new_context(
+            viewport={"width": 1440, "height": 900},
+            locale="en-US",
+            user_agent=("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                        "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"),
+        )
+        step = "page"
+        page = ctx.new_page()
+        _STATE.update(pw=pw, browser=browser, page=page, error="")
+        return page
+    except Exception as exc:
+        _STATE["error"] = f"ensure[{step}]: {exc}"
+        # full cleanup — a leaked running loop breaks every future attempt
+        for obj in (browser, pw):
+            try:
+                if obj is not None:
+                    obj.close() if hasattr(obj, "close") else obj.stop()
+            except Exception:
+                pass
+        try:
+            import asyncio
+            loop = asyncio.get_event_loop_policy().get_event_loop()
+            if loop is not None and not loop.is_closed():
+                loop.close()
+        except Exception:
+            pass
+        _STATE.update(pw=None, browser=None, page=None)
+        raise
 
 
 def _shot(page) -> None:
