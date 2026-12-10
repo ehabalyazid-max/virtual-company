@@ -116,9 +116,14 @@ def post_message(conversation_id: int, body: MessageCreate, user: CurrentUser,
         # run the full orchestration pipeline as a queued job (verified execution)
         outcome = submit(run_owner_instruction, db, user, body.content,
                          conversation=c, job_name="owner_instruction")
-        result = outcome.get("result") if outcome.get("mode") == "inproc" else {}
-        reply = (result.get("reply") or result.get("report")) \
-            if outcome.get("mode") == "inproc" else "Instruction queued for execution."
+        result = (outcome.get("result") or {}) if outcome.get("mode") == "inproc" else {}
+        if outcome.get("mode") != "inproc":
+            reply = "Instruction queued for execution."
+        else:
+            reply = (result.get("reply") or result.get("report")
+                     or (f"Execution failed: {outcome.get('error')}"
+                         if outcome.get("error") else None)
+                     or "Instruction processed — no report was produced.")
         meta = {"orchestration": _safe_meta(outcome)}
     else:
         reply = agent_conversation_reply(db, user, target, history, body.content,
@@ -153,4 +158,4 @@ def _safe_meta(outcome: dict) -> dict:
         merged.update(outcome["result"])
     return {k: merged.get(k) for k in
             ("mode", "subtasks_created", "report_id", "correlation_id",
-             "engine", "duration_ms", "errors") if k in merged}
+             "engine", "duration_ms", "errors", "error") if k in merged}
