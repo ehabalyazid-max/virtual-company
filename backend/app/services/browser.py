@@ -61,8 +61,23 @@ def ensure_browser(timeout: int = 280) -> str:
         except Exception:
             pass
         try:
+            import shutil
             import subprocess
             import sys
+            # clear leftovers from previously failed installs (warm instances
+            # keep their /tmp — partial archives fill the disk fast)
+            bdir = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH",
+                                       "/tmp/pw-browsers"))
+            try:
+                if bdir.exists():
+                    shutil.rmtree(bdir, ignore_errors=True)
+                for tmp in Path("/tmp").glob("playwright*"):
+                    shutil.rmtree(tmp, ignore_errors=True) if tmp.is_dir() else tmp.unlink(missing_ok=True)
+            except Exception:
+                pass
+            def _free_mb() -> int:
+                st = os.statvfs("/tmp")
+                return int(st.f_bavail * st.f_frsize / (1024 * 1024))
             env = dict(os.environ)
             # make sure the child python sees the same site-packages as we do
             try:
@@ -81,9 +96,12 @@ def ensure_browser(timeout: int = 280) -> str:
                 timeout=timeout,
             )
             if r.returncode != 0:
-                msg = (r.stderr or r.stdout or "").strip()[-400:]
-                _INSTALL.update(installing=False,
-                                error=f"فشل تثبيت المتصفح: {msg}")
+                msg = (r.stderr or r.stdout or "").strip()[-300:]
+                _INSTALL.update(
+                    installing=False,
+                    error=f"فشل تثبيت المتصفح (مساحة حرة في /tmp: "
+                          f"{_free_mb()}MB): {msg}",
+                )
                 return _INSTALL["error"]
             _INSTALL.update(done=True, installing=False, error="")
             return ""
